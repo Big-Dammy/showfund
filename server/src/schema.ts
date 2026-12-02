@@ -2,7 +2,7 @@
 // server/src/schema.ts from the Muse SQLite test build.
 //
 // Column-for-column translation of the verified SQLite schema, matching
-// schema.sql in this folder (all 14 tables):
+// schema.sql in this folder (all 15 tables):
 //   INTEGER PK AUTOINCREMENT -> bigint GENERATED ALWAYS AS IDENTITY
 //   integer epoch-ms timestamps -> bigint, mapped to/from JS Date by the
 //     timestampMs custom type so the action code keeps using Date objects
@@ -189,6 +189,21 @@ export const fxRates = pgTable("fx_rates", {
   rate: doublePrecision("rate").notNull(),
   sourceDate: text("source_date").notNull().default(""),
   asOf: timestampMs("as_of").notNull().$defaultFn(() => new Date()),
+});
+
+// Cached weather forecast for one city + event date (see schema.sql).
+// days_json is the JSON-encoded array of { date, condition, highC, lowC,
+// precipChancePct } rows; fetched_at is when the provider last answered.
+export const weatherCache = pgTable("weather_cache", {
+  id: id(),
+  cityKey: text("city_key").notNull(),
+  eventDate: text("event_date").notNull(),
+  locationName: text("location_name").notNull().default(""),
+  country: text("country").notNull().default(""),
+  source: text("source").notNull().default(""),
+  daysJson: text("days_json").notNull().default("[]"),
+  fetchedAt: timestampMs("fetched_at").notNull().$defaultFn(() => new Date()),
+  createdAt: createdAt(),
 });
 
 export const contests = pgTable("contests", {

@@ -32,7 +32,7 @@ await client.exec(ddl);
 const tables = await client.query<{ tablename: string }>(
   "select tablename from pg_tables where schemaname='public'",
 );
-ok("schema.sql creates all 14 tables", tables.rows.length === 14, tables.rows.map((r) => r.tablename));
+ok("schema.sql creates all 15 tables", tables.rows.length === 15, tables.rows.map((r) => r.tablename));
 
 const rawDb = drizzle(client, { schema });
 // The neon-http driver used in production supports db.batch(); the
@@ -302,6 +302,49 @@ ok("even the right code fails after lockout", lockedRight.includes("Too many wro
 
 const dup = await callErr("castVote", voteArgs("vera@example.com", veraCode));
 ok("duplicate free vote refused", dup.length > 0, dup);
+
+// --- weather (live providers; Open-Meteo's daily quota is exhausted
+// by midday on shared IPs, so this exercises the fallback chain) ---
+// Near date (today + 5 days): inside every provider's range, so the
+// event day itself must be included and flagged in range.
+const nearDate = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+const london = await call("getEventWeather", { city: "London", eventDate: nearDate });
+ok(
+  "getEventWeather London near date returns days incl. event day via a live provider",
+  Array.isArray(london.days) && (london.days as AnyArgs[]).some((d) => d.date === nearDate) && (london.eventInRange as boolean) === true && typeof london.source === "string" && (london.source as string) !== "",
+  { source: london.source, days: (london.days as AnyArgs[]).length, asOf: london.asOf },
+);
+// Second call for the same city + date must be served from the DB cache
+// (same source, same fetched time, no new provider call).
+const london2 = await call("getEventWeather", { city: "London", eventDate: nearDate });
+ok(
+  "getEventWeather repeat call is served from the DB cache",
+  london2.source === london.source && london2.asOf === london.asOf,
+  { source: london2.source, asOf: london2.asOf },
+);
+// Far date (today + 14 days, the exact live failure: London 16 Dec):
+// only Open-Meteo reaches that far and its daily quota is currently
+// exhausted, so the fallback providers return a shorter outlook — but
+// the call must NOT error. The page shows the days it can see instead
+// of "The forecast didn't load".
+const farDate = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
+const londonFar = await call("getEventWeather", { city: "London", eventDate: farDate });
+ok(
+  "getEventWeather London far date returns an outlook instead of erroring",
+  Array.isArray(londonFar.days) && (londonFar.days as AnyArgs[]).length > 0 && typeof londonFar.source === "string",
+  { source: londonFar.source, days: (londonFar.days as AnyArgs[]).length, eventInRange: londonFar.eventInRange },
+);
+// Sunderland today — the other live failure.
+const todayStr = new Date().toISOString().slice(0, 10);
+const sunderland = await call("getEventWeather", { city: "Sunderland", eventDate: todayStr });
+ok(
+  "getEventWeather Sunderland today returns today",
+  Array.isArray(sunderland.days) && (sunderland.days as AnyArgs[]).some((d) => d.date === todayStr),
+  { source: sunderland.source, days: (sunderland.days as AnyArgs[]).length },
+);
+// A city that does not exist must still fail with a clear message.
+const noCity = await callErr("getEventWeather", { city: "Xyzzyplugh", eventDate: farDate });
+ok("getEventWeather unknown city fails clearly", noCity.includes("No weather found"), noCity);
 
 // --- leaderboards + fx (live external fetch) ---
 const boards = await call("getLeaderboards", {});

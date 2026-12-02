@@ -199,6 +199,30 @@ CREATE TABLE vote_verifications (
 
 CREATE INDEX idx_vote_verifications_contest_email ON vote_verifications(contest_id, voter_email);
 
+-- Cached weather forecasts, one row per city + event date. Open-Meteo's
+-- free tier is 10,000 requests/day PER IP, and Render's outbound IPs are
+-- shared across thousands of services — so the daily quota is regularly
+-- exhausted by midday (429, Retry-After in hours), and the in-memory
+-- cache died on every Render sleep/restart. A DB cache means one
+-- successful fetch serves the page for hours even while the provider is
+-- rate-limited, and it survives restarts. Rows are replaced on each
+-- successful fetch; fresh = under 6 hours old (forecasts only update
+-- every few hours anyway). Stale rows are kept as a last resort and
+-- served with their original fetched time, so the page never blanks.
+CREATE TABLE weather_cache (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  city_key text NOT NULL,
+  event_date text NOT NULL,
+  location_name text NOT NULL DEFAULT '',
+  country text NOT NULL DEFAULT '',
+  source text NOT NULL DEFAULT '',
+  days_json text NOT NULL DEFAULT '[]',
+  fetched_at bigint NOT NULL,
+  created_at bigint NOT NULL
+);
+
+CREATE INDEX idx_weather_cache_city_date ON weather_cache(city_key, event_date);
+
 -- Indexes: uniques above are indexed automatically. Add lookups the app
 -- relies on (ticket code is UNIQUE; add the rest for list/dashboard queries).
 CREATE INDEX idx_events_promoter ON events(promoter_account_id);

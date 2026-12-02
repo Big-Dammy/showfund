@@ -723,34 +723,318 @@ const weatherDayOut = z.object({
   precipChancePct: z.number().nullable(),
 });
 
-// Open-Meteo's forecast endpoint intermittently answers 503 "The service
-// is overloaded" (seen repeatedly from both this VM and the live Render
-// service on 2 Dec 2026, while geocoding and smaller forecast queries
-// still answered 200) — a single attempt is not enough. Retry transient
-// failures (network errors, 429, 5xx) with backoff, and cache each
-// successful forecast in memory for 30 minutes so a repeat lookup — or a
-// lookup while the provider is briefly down — can still be served instead
-// of failing the page outright.
+// ---------- weather providers ----------
+// ROOT CAUSE, verified 2 Dec 2026: Open-Meteo's free tier allows 10,000
+// requests/day PER IP, and Render's outbound IPs are shared across
+// thousands of services. By midday the daily quota is exhausted and the
+// forecast endpoint answers 429 with X-RateLimit-Remaining: 0 and a
+// Retry-After of ~10 HOURS (36744s seen from this VM too, whose egress
+// IP is likewise shared — the daily window resets at midnight UTC).
+// Retrying 3 times in ~3 seconds cannot fix a 10-hour wait, and the old
+// in-memory cache died on every Render sleep/restart, so the page
+// blanked. Geocoding (a separate host/quota) still answers 200.
+// The fix is a chain, not a retry:
+//   1. a DATABASE cache (weather_cache) — one successful fetch serves
+//      the page for 6 hours and survives restarts;
+//   2. Open-Meteo first (best coverage: 16 days, rain chance);
+//   3. Met Norway Locationforecast (free, no key, 10 days) when
+//      Open-Meteo is rate-limited;
+//   4. 7Timer (free, no key, 7 days) as the last provider;
+//   5. a stale DB row as the final fallback, served with its original
+//      fetched time, so the page never blanks outright.
+// No provider needs an API key. Failures are logged (step + HTTP status
+// + Retry-After) so the next outage is diagnosable from Render logs;
+// no user data is logged.
 const WEATHER_UA = "ShowFund/1.0 (ticket-and-fundraising-website)";
+const WEATHER_CACHE_MS = 6 * 60 * 60_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function weatherLog(step: string, status: number | string, retryAfter?: string | null) {
+  console.warn(
+    `[weather] ${step} failed status=${status}${retryAfter ? ` retry-after=${retryAfter}s` : ""}`,
+  );
+}
+
+type FetchOutcome =
+  | { ok: true; json: unknown }
+  | { ok: false; status: number; retryAfter: number | null };
+
+async function fetchJsonOnce(url: string): Promise<FetchOutcome> {
+  try {
+    const res = await fetch(url, {
+      headers: { "User-Agent": WEATHER_UA, Accept: "application/json" },
+    });
+    const retryAfter = res.headers.get("retry-after");
+    if (!res.ok) {
+      return { ok: false, status: res.status, retryAfter: retryAfter ? Number(retryAfter) : null };
+    }
+    return { ok: true, json: (await res.json()) as unknown };
+  } catch {
+    return { ok: false, status: 0, retryAfter: null };
+  }
+}
+
+// One JSON fetch with retries for transient failures. If the provider
+// answers 429 with a Retry-After longer than 30s, retries are pointless
+// (the wait is hours) — give up immediately so the caller can fall back
+// to another provider instead of burning the request's time budget.
 async function fetchJsonWithRetry(url: string, label: string): Promise<unknown> {
-  let lastError: Error | null = null;
+  let lastStatus = 0;
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt > 0) await sleep(attempt === 1 ? 600 : 2000);
-    try {
-      const res = await fetch(url, { headers: { "User-Agent": WEATHER_UA, Accept: "application/json" } });
-      if (res.ok) return (await res.json()) as unknown;
-      lastError = new Error(`${label} answered ${res.status}`);
-      if (res.status !== 429 && res.status < 500) break;
-    } catch (e) {
-      lastError = e instanceof Error ? e : new Error(String(e));
+    const out = await fetchJsonOnce(url);
+    if (out.ok) return out.json;
+    lastStatus = out.status;
+    if (out.retryAfter != null && out.retryAfter > 30) {
+      weatherLog(label, out.status, String(out.retryAfter));
+      throw new Error(`${label} rate-limited (retry after ${out.retryAfter}s)`);
     }
+    if (out.status !== 0 && out.status !== 429 && out.status < 500) break;
+    weatherLog(label, out.status, out.retryAfter != null ? String(out.retryAfter) : null);
   }
-  throw lastError ?? new Error(`${label} didn't answer`);
+  throw new Error(`${label} didn't answer (last status ${lastStatus})`);
 }
-type WeatherCacheEntry = { at: number; value: { locationName: string; country: string; asOf: string; eventInRange: boolean; days: { date: string; condition: string; highC: number | null; lowC: number | null; precipChancePct: number | null }[] } };
-const weatherCache = new Map<string, WeatherCacheEntry>();
-const WEATHER_CACHE_MS = 30 * 60_000;
+
+type WeatherDay = {
+  date: string;
+  condition: string;
+  highC: number | null;
+  lowC: number | null;
+  precipChancePct: number | null;
+};
+
+type WeatherValue = {
+  locationName: string;
+  country: string;
+  asOf: string;
+  eventInRange: boolean;
+  days: WeatherDay[];
+  source: string;
+};
+
+type GeoPlace = { name: string; country: string; latitude: number; longitude: number };
+
+// Geocode a city name to coordinates. Open-Meteo geocoding runs on a
+// separate host/quota from its forecast API and still answers 200 when
+// the forecast quota is exhausted; Nominatim (already used for the map
+// search) is the fallback if it ever fails too.
+async function geocodeCity(city: string): Promise<GeoPlace | null> {
+  try {
+    const geo = (await fetchJsonWithRetry(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`,
+      "geocoding",
+    )) as GeoResult;
+    const place = geo.results?.[0];
+    if (place) {
+      return { name: place.name, country: place.country ?? "", latitude: place.latitude, longitude: place.longitude };
+    }
+  } catch {
+    // Fall through to Nominatim.
+  }
+  try {
+    const places = (await nominatimFetch(
+      `search?format=json&limit=1&q=${encodeURIComponent(city)}`,
+    )) as NominatimPlace[];
+    const p = places?.[0];
+    if (p?.lat && p?.lon) {
+      const lat = Number(p.lat);
+      const lng = Number(p.lon);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        return {
+          name: (p.name ?? "").trim() || city,
+          country: p.address?.country ?? "",
+          latitude: lat,
+          longitude: lng,
+        };
+      }
+    }
+  } catch {
+    // Fall through — the caller reports "no weather found".
+  }
+  return null;
+}
+
+async function openMeteoForecast(lat: number, lon: number, start: string, end: string): Promise<WeatherDay[] | null> {
+  let fc: ForecastResult;
+  try {
+    fc = (await fetchJsonWithRetry(
+      `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&start_date=${start}&end_date=${end}`,
+      "open-meteo forecast",
+    )) as ForecastResult;
+  } catch {
+    return null;
+  }
+  const daily = fc.daily;
+  if (!daily?.time) return null;
+  return daily.time.map((date, i) => ({
+    date,
+    condition: wmoCondition(daily.weather_code[i] ?? null),
+    highC: daily.temperature_2m_max[i] ?? null,
+    lowC: daily.temperature_2m_min[i] ?? null,
+    precipChancePct: daily.precipitation_probability_max[i] ?? null,
+  }));
+}
+
+type MetNoResult = {
+  properties?: {
+    timeseries?: {
+      time: string;
+      data?: {
+        instant?: { details?: { air_temperature?: number } };
+        next_1_hours?: { summary?: { symbol_code?: string } };
+        next_6_hours?: { summary?: { symbol_code?: string } };
+        next_12_hours?: { summary?: { symbol_code?: string } };
+      };
+    }[];
+  };
+};
+
+function metNoCondition(symbol: string | undefined): string {
+  const s = (symbol ?? "").replace(/_(day|night)$/, "");
+  const map: Record<string, string> = {
+    clearsky: "Clear sky",
+    fair: "Mainly clear",
+    partlycloudy: "Partly cloudy",
+    cloudy: "Overcast",
+    fog: "Foggy",
+    lightrainshowers: "Light rain showers",
+    lightrain: "Light rain",
+    rainshowers: "Rain showers",
+    rain: "Rain",
+    heavyrain: "Heavy rain",
+    lightsnowshowers: "Light snow showers",
+    lightsnow: "Light snow",
+    snowshowers: "Snow showers",
+    snow: "Snow",
+    heavysnow: "Heavy snow",
+    lightrainandthunder: "Thunderstorm",
+    rainandthunder: "Thunderstorm",
+    heavyrainandthunder: "Thunderstorm",
+    lightsleetshowers: "Light sleet showers",
+    lightsleet: "Light sleet",
+    sleetshowers: "Sleet showers",
+    sleet: "Sleet",
+    heavysleet: "Heavy sleet",
+    heavysleetshowers: "Heavy sleet showers",
+  };
+  return map[s] ?? "Mixed conditions";
+}
+
+// Met Norway Locationforecast 2.0 (free, no key; hourly data for ~10
+// days) aggregated to daily rows. Times are UTC, so dates are grouped
+// by UTC date — for UK events in winter that is the local date.
+async function metNoForecast(lat: number, lon: number, start: string, end: string): Promise<WeatherDay[] | null> {
+  let res: MetNoResult;
+  try {
+    res = (await fetchJsonWithRetry(
+      `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat}&lon=${lon}`,
+      "met-no forecast",
+    )) as MetNoResult;
+  } catch {
+    return null;
+  }
+  const series = res.properties?.timeseries ?? [];
+  if (series.length === 0) return null;
+  const byDay = new Map<string, { temps: number[]; symbols: string[] }>();
+  for (const entry of series) {
+    const date = entry.time.slice(0, 10);
+    if (date < start || date > end) continue;
+    const temp = entry.data?.instant?.details?.air_temperature;
+    const symbol =
+      entry.data?.next_1_hours?.summary?.symbol_code ??
+      entry.data?.next_6_hours?.summary?.symbol_code ??
+      entry.data?.next_12_hours?.summary?.symbol_code;
+    let day = byDay.get(date);
+    if (!day) {
+      day = { temps: [], symbols: [] };
+      byDay.set(date, day);
+    }
+    if (typeof temp === "number") day.temps.push(temp);
+    if (symbol) day.symbols.push(symbol);
+  }
+  const days: WeatherDay[] = [];
+  for (const date of [...byDay.keys()].sort()) {
+    const day = byDay.get(date)!;
+    const counts = new Map<string, number>();
+    for (const s of day.symbols) counts.set(s, (counts.get(s) ?? 0) + 1);
+    const topSymbol = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    days.push({
+      date,
+      condition: metNoCondition(topSymbol),
+      highC: day.temps.length ? Math.max(...day.temps) : null,
+      lowC: day.temps.length ? Math.min(...day.temps) : null,
+      precipChancePct: null,
+    });
+  }
+  return days.length ? days : null;
+}
+
+type SevenTimerResult = {
+  dataseries?: { date: number; weather?: string; temp2m?: { max?: number; min?: number } }[];
+};
+
+function sevenTimerCondition(w: string | undefined): string {
+  const map: Record<string, string> = {
+    clear: "Clear sky",
+    pcloudy: "Partly cloudy",
+    mcloudy: "Mainly cloudy",
+    cloudy: "Overcast",
+    humid: "Foggy",
+    lightrain: "Light rain",
+    oshower: "Light rain showers",
+    ishower: "Rain showers",
+    lightsnow: "Light snow",
+    rain: "Rain",
+    snow: "Snow",
+    rainsnow: "Rain and snow",
+    ts: "Thunderstorm",
+    tsrain: "Thunderstorm with rain",
+  };
+  return map[w ?? ""] ?? "Mixed conditions";
+}
+
+// 7Timer civil-light product (free, no key): daily rows for 7 days.
+async function sevenTimerForecast(lat: number, lon: number, start: string, end: string): Promise<WeatherDay[] | null> {
+  let res: SevenTimerResult;
+  try {
+    res = (await fetchJsonWithRetry(
+      `https://www.7timer.info/bin/api.pl?lon=${lon}&lat=${lat}&product=civillight&output=json`,
+      "7timer forecast",
+    )) as SevenTimerResult;
+  } catch {
+    return null;
+  }
+  const days: WeatherDay[] = [];
+  for (const row of res.dataseries ?? []) {
+    const raw = String(row.date);
+    const date = `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}`;
+    if (date < start || date > end) continue;
+    days.push({
+      date,
+      condition: sevenTimerCondition(row.weather),
+      highC: row.temp2m?.max ?? null,
+      lowC: row.temp2m?.min ?? null,
+      precipChancePct: null,
+    });
+  }
+  return days.length ? days : null;
+}
+
+function weatherCacheToValue(
+  row: typeof schema.weatherCache.$inferSelect,
+  start: string,
+  eventDate: string,
+): WeatherValue {
+  const days = (JSON.parse(row.daysJson) as WeatherDay[]).filter((d) => d.date >= start);
+  return {
+    locationName: row.locationName,
+    country: row.country,
+    asOf: row.fetchedAt.toISOString(),
+    eventInRange: days.some((d) => d.date === eventDate),
+    days,
+    source: row.source,
+  };
+}
 
 const fxOut = z.object({
   base: z.string(),
@@ -1535,7 +1819,7 @@ export const Actions = {
 
   getEventWeather: defineAction({
     description:
-      "Live weather forecast for an event's city from today up to the event date (Open-Meteo). Forecasts reach about 16 days ahead; for later events it returns the furthest days available and flags that the event day itself is out of range.",
+      "Live weather forecast for an event's city from today up to the event date. Open-Meteo first (16 days, rain chance), Met Norway then 7Timer as fallbacks — Open-Meteo's free tier is 10,000 requests/day per shared IP and is regularly rate-limited to 429, so results are cached in the database for 6 hours and a stale cached forecast is served rather than an error when every provider is down.",
     request: z.object({
       city: z.string().trim().min(1).max(80),
       eventDate: z
@@ -1548,60 +1832,99 @@ export const Actions = {
       asOf: z.string(),
       eventInRange: z.boolean(),
       days: z.array(weatherDayOut),
+      source: z.string(),
     }),
     async handler(ctx, args) {
-      void ctx;
-      const cacheKey = `${args.city.toLowerCase()}|${args.eventDate}`;
-      const cached = weatherCache.get(cacheKey);
-      if (cached && Date.now() - cached.at < WEATHER_CACHE_MS) return cached.value;
-      let geo: GeoResult;
-      try {
-        geo = (await fetchJsonWithRetry(
-          `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(args.city)}&count=1&language=en&format=json`,
-          "The weather service",
-        )) as GeoResult;
-      } catch {
-        if (cached) return cached.value;
-        throw new Error("The weather service didn't answer — try again in a moment.");
+      const db = ctx.db<typeof schema>();
+      const cityKey = args.city.trim().toLowerCase();
+      const today = new Date();
+      const start = ymd(today);
+      const maxEnd = ymd(new Date(today.getTime() + 15 * 86_400_000));
+      const eventInRangeByDate = args.eventDate <= maxEnd;
+      const end =
+        args.eventDate < start ? start : eventInRangeByDate ? args.eventDate : maxEnd;
+
+      // 1. Fresh DB cache (under 6 hours) — the normal path once any
+      // fetch has succeeded, and it survives Render restarts.
+      const cachedRows = await db
+        .select()
+        .from(schema.weatherCache)
+        .where(
+          and(
+            eq(schema.weatherCache.cityKey, cityKey),
+            eq(schema.weatherCache.eventDate, args.eventDate),
+          ),
+        )
+        .limit(1);
+      const cachedRow = cachedRows[0];
+      if (cachedRow && Date.now() - cachedRow.fetchedAt.getTime() < WEATHER_CACHE_MS) {
+        return weatherCacheToValue(cachedRow, start, args.eventDate);
       }
-      const place = geo.results?.[0];
+
+      // 2. Geocode the city (Open-Meteo geocoding, Nominatim fallback).
+      const place = await geocodeCity(args.city);
       if (!place) {
+        if (cachedRow) return weatherCacheToValue(cachedRow, start, args.eventDate);
         throw new Error(
           `No weather found for “${args.city}” — check the city name and try again.`,
         );
       }
-      const today = new Date();
-      const start = ymd(today);
-      const maxEnd = ymd(new Date(today.getTime() + 15 * 86_400_000));
-      const eventInRange = args.eventDate <= maxEnd;
-      const end =
-        args.eventDate < start ? start : eventInRange ? args.eventDate : maxEnd;
-      let fc: ForecastResult;
-      try {
-        fc = (await fetchJsonWithRetry(
-          `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&start_date=${start}&end_date=${end}`,
-          "The forecast service",
-        )) as ForecastResult;
-      } catch {
-        if (cached) return cached.value;
-        throw new Error("The forecast didn't load — try again in a moment.");
+
+      // 3. Provider chain — each next provider is only tried if the
+      // previous one failed, so a working provider costs one call.
+      let result: { source: string; days: WeatherDay[] } | null = null;
+      const openMeteo = await openMeteoForecast(place.latitude, place.longitude, start, end);
+      if (openMeteo) {
+        result = { source: "Open-Meteo", days: openMeteo };
+      } else {
+        const metNo = await metNoForecast(place.latitude, place.longitude, start, end);
+        if (metNo) {
+          result = { source: "Met Norway", days: metNo };
+        } else {
+          const sevenTimer = await sevenTimerForecast(place.latitude, place.longitude, start, end);
+          if (sevenTimer) result = { source: "7Timer", days: sevenTimer };
+        }
       }
-      const daily = fc.daily;
-      const days = (daily?.time ?? []).map((date, i) => ({
-        date,
-        condition: wmoCondition(daily?.weather_code[i] ?? null),
-        highC: daily?.temperature_2m_max[i] ?? null,
-        lowC: daily?.temperature_2m_min[i] ?? null,
-        precipChancePct: daily?.precipitation_probability_max[i] ?? null,
-      }));
-      const value = {
+
+      // 4. Nothing worked: serve a stale cached forecast if there is one
+      // (with its original fetched time), rather than blanking the page.
+      if (!result) {
+        if (cachedRow) return weatherCacheToValue(cachedRow, start, args.eventDate);
+        throw new Error(
+          "The forecast couldn't be loaded right now — the weather services are busy. Please try again later.",
+        );
+      }
+
+      const fetchedAt = new Date();
+      const value: WeatherValue = {
         locationName: place.name,
-        country: place.country ?? "",
-        asOf: new Date().toISOString(),
-        eventInRange,
-        days,
+        country: place.country,
+        asOf: fetchedAt.toISOString(),
+        eventInRange: result.days.some((d) => d.date === args.eventDate),
+        days: result.days,
+        source: result.source,
       };
-      weatherCache.set(cacheKey, { at: Date.now(), value });
+
+      // 5. Replace the DB cache row for this city + date. fetchedAt is
+      // the same instant as value.asOf, so a later cache hit returns
+      // byte-identical metadata.
+      await db
+        .delete(schema.weatherCache)
+        .where(
+          and(
+            eq(schema.weatherCache.cityKey, cityKey),
+            eq(schema.weatherCache.eventDate, args.eventDate),
+          ),
+        );
+      await db.insert(schema.weatherCache).values({
+        cityKey,
+        eventDate: args.eventDate,
+        locationName: place.name,
+        country: place.country,
+        daysJson: JSON.stringify(result.days),
+        source: result.source,
+        fetchedAt,
+      });
       return value;
     },
   }),

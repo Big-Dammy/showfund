@@ -7144,6 +7144,10 @@ function WeatherPanel({ city, date }: { city: string; date: string }) {
   const weather = useQuery({
     queryKey: ["weather", city, date],
     queryFn: () => api.getEventWeather({ city, eventDate: date }),
+    // Forecasts change slowly and the server caches them for 6 hours, so
+    // don't refetch on every mount/navigation — that just burns the
+    // providers' rate limits.
+    staleTime: 30 * 60_000,
   });
 
   if (weather.isPending) {
@@ -7178,7 +7182,7 @@ function WeatherPanel({ city, date }: { city: string; date: string }) {
           {data.country ? <span className="font-semibold text-[var(--dim)]">, {data.country}</span> : null}
         </p>
         <p className="text-xs text-[var(--dim)]">
-          Live forecast · Open-Meteo · fetched {formatInstant(data.asOf)}
+          Live forecast · {data.source} · fetched {formatInstant(data.asOf)}
         </p>
       </div>
       {!data.eventInRange && (
