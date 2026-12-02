@@ -408,18 +408,71 @@ export function App() {
   // that have never returned data yet (status "pending"). Background
   // refetches — the 15-second leaderboard/dashboard polls, refetch-on-
   // mount of already-cached lists — have status "success", so they never
-  // flash the bar. The bar only appears if a first load takes longer
-  // than 120ms, and disappears the moment the data arrives; a cached
-  // page that loads instantly gets no bar, just the page-enter fade.
+  // flash the bar.
   const firstLoadFetching = useIsFetching({
     predicate: (q) => q.state.status === "pending",
   });
-  const [showPageBar, setShowPageBar] = useState(false);
+  const firstLoadFetchingRef = useRef(firstLoadFetching);
+  firstLoadFetchingRef.current = firstLoadFetching;
+  const [showFetchBar, setShowFetchBar] = useState(false);
   useEffect(() => {
-    if (firstLoadFetching === 0) { setShowPageBar(false); return; }
-    const t = setTimeout(() => setShowPageBar(true), 120);
+    if (firstLoadFetching === 0) { setShowFetchBar(false); return; }
+    const t = setTimeout(() => setShowFetchBar(true), 120);
     return () => clearTimeout(t);
   }, [firstLoadFetching]);
+
+  // ---- Minimum visible loading on every navigation ----
+  // Why pages used to pop in instantly: the data for most pages is
+  // small and already in the React Query cache, so a navigation
+  // resolved in a few milliseconds — the progress bar (only shown
+  // after 120ms of real fetching) and the skeletons never got a
+  // chance to appear. The owner wants the loading to be seen, like
+  // on a big website, so every page change now holds the loading
+  // state — top progress bar + skeleton — for at least 600ms, even
+  // when the data is already cached. The data itself is still
+  // fetched as fast as possible; nothing is slowed down, only the
+  // reveal waits. If the real first load is still running after
+  // 600ms, the skeleton stays until it arrives, so the page never
+  // flashes half-loaded. This runs only on page changes (pageKey):
+  // background polls and in-page actions (voting, buying, filters,
+  // dashboard section switches) never trigger it. The first paint
+  // of the site is not a navigation and is left alone.
+  const MIN_PAGE_LOAD_MS = 600;
+  const [pageLoading, setPageLoading] = useState(false);
+  const pageLoadingSinceRef = useRef(0);
+  const pageLoadingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isFirstPageRef = useRef(true);
+  useEffect(() => {
+    if (isFirstPageRef.current) {
+      isFirstPageRef.current = false;
+      return;
+    }
+    pageLoadingSinceRef.current = Date.now();
+    setPageLoading(true);
+    if (pageLoadingTimerRef.current !== null) {
+      clearTimeout(pageLoadingTimerRef.current);
+    }
+    // Reveal once both the minimum time has passed AND the page's
+    // first data has arrived; re-check every 100ms if data is late.
+    const tick = () => {
+      const waited = Date.now() - pageLoadingSinceRef.current;
+      if (waited >= MIN_PAGE_LOAD_MS && firstLoadFetchingRef.current === 0) {
+        setPageLoading(false);
+        pageLoadingTimerRef.current = null;
+        return;
+      }
+      pageLoadingTimerRef.current = setTimeout(tick, 100);
+    };
+    pageLoadingTimerRef.current = setTimeout(tick, MIN_PAGE_LOAD_MS);
+    return () => {
+      if (pageLoadingTimerRef.current !== null) {
+        clearTimeout(pageLoadingTimerRef.current);
+        pageLoadingTimerRef.current = null;
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageKey]);
+  const showPageBar = pageLoading || showFetchBar;
 
   // Side panel: close on Escape and keep the page from scrolling behind it.
   useEffect(() => {
@@ -675,6 +728,13 @@ export function App() {
             and replays the short page-enter transition (fade + slight
             rise, ~260ms) instead of the new page just popping in. */}
         <div key={pageKey} className="page-enter">
+        {pageLoading ? (
+          <PageLoadingSkeleton
+            detail={route.name === "event" || route.name === "campaign" || route.name === "contest"}
+            list={route.name === "home" && (tab === "home" || tab === "events" || tab === "fundraisers" || tab === "voting" || tab === "leaderboards")}
+          />
+        ) : (
+          <>
         {route.name === "event" && (
           <EventDetail
             id={route.id}
@@ -756,7 +816,7 @@ export function App() {
           <VotingHome onOpen={(id) => setRoute({ name: "contest", id })} onStartVote={startVote} />
         )}
         {route.name === "home" && tab === "tickets" && <MyTickets />}
-        {route.name === "home" && tab === "door" && <DoorCheckIn />}
+        {route.name === "home" && tab === "door" && <DoorCheckIn account={account} onNeedAccount={() => goTab("account")} />}
         {route.name === "home" && tab === "dashboard" && (
           <PromoterDashboard account={account} section={dashboardSection} onSectionChange={setDashboardSection} onAccountChange={updateAccount} onNeedAccount={() => goTab("account")} onOpen={(id) => setRoute({ name: "event", id })} onOpenContest={(id) => setRoute({ name: "contest", id })} onStartVote={startVote} />
         )}
@@ -769,6 +829,8 @@ export function App() {
         {route.name === "home" && tab === "tools" && <PlannerTools />}
         {route.name === "home" && tab === "account" && (
           <AccountHome account={account} pendingFlow={pendingFlow} onAccountChange={updateAccount} onGoDashboard={() => goTab("dashboard")} onFlowReady={(flow) => { setPendingFlow(null); if (flow === "createEvent") setRoute({ name: "createEvent", mode: "ticketed" }); else if (flow === "createEventPublicity") setRoute({ name: "createEvent", mode: "publicity" }); else if (flow === "createContest") setRoute({ name: "createContest" }); else setRoute({ name: "createCampaign" }); }} onStartFlow={(flow) => { if (flow === "createEvent" || flow === "createEventPublicity") startSellTickets(flow === "createEventPublicity" ? "publicity" : "ticketed"); else if (flow === "createContest") startVote(); else startFundraiser(); }} />
+        )}
+          </>
         )}
         </div>
       </main>
@@ -4383,6 +4445,26 @@ function ListSkeleton({ count = 6 }: { count?: number }) {
   );
 }
 
+// The skeleton held up for the minimum page-load time on every
+// navigation (see App): detail pages get the detail skeleton, list
+// pages get a hero-shaped placeholder plus the card grid, and
+// everything else (forms, account, dashboard, help) gets the detail
+// skeleton — so the visitor always sees the shape of the page they
+// asked for loading, never a blank screen.
+function PageLoadingSkeleton({ detail, list }: { detail: boolean; list: boolean }) {
+  if (detail) return <PageSkeleton />;
+  if (list) {
+    return (
+      <div aria-label="Loading page" aria-busy="true">
+        <div className="mt-4 h-56 w-full animate-pulse rounded-[26px] bg-[var(--surface-alt)] sm:h-72" />
+        <div className="mt-5 h-6 w-1/2 animate-pulse rounded-full bg-[var(--surface-alt)]" />
+        <ListSkeleton />
+      </div>
+    );
+  }
+  return <PageSkeleton />;
+}
+
 function BackButton({ onBack }: { onBack: () => void }) {
   return (
     <button
@@ -7043,7 +7125,7 @@ function MyTickets() {
 
 // ---------- door check-in ----------
 
-function DoorCheckIn() {
+function DoorCheckIn({ account, onNeedAccount }: { account: AccountItem | null; onNeedAccount: () => void }) {
   const [code, setCode] = useState("");
   const [found, setFound] = useState<TicketItem | null>(null);
   const [searched, setSearched] = useState(false);
@@ -7073,10 +7155,12 @@ function DoorCheckIn() {
     mutationFn: async (c: string) => {
       const s = staffRef.current;
       if (s) {
-        const r = await api.verifyTicketForEvent({ code: c, eventId: s.eventId });
+        const r = await api.verifyTicketForEvent({ code: c, eventId: s.eventId, accessCode: s.accessCode });
         if (r.wrongEvent) throw new Error("That ticket is for a different event — it can't be checked in at this door.");
         return { ticket: r.ticket };
       }
+      // Promoter path: the public read-only lookup only. The server still
+      // refuses the actual check-in unless this account owns the event.
       return await api.verifyTicket({ code: c });
     },
     onSuccess: (d) => {
@@ -7168,8 +7252,10 @@ function DoorCheckIn() {
   const checkIn = useMutation({
     mutationFn: async () => {
       const s = staffRef.current;
-      if (s) return await api.checkInTicketForEvent({ code: found?.code ?? "", eventId: s.eventId });
-      return await api.checkInTicket({ code: found?.code ?? "" });
+      if (s) return await api.checkInTicketForEvent({ code: found?.code ?? "", eventId: s.eventId, accessCode: s.accessCode });
+      // Signed-in promoter (or admin) checking in their own event's ticket.
+      // The server verifies ownership — another promoter's ticket is refused.
+      return await api.checkInTicket({ code: found?.code ?? "", accountId: account?.id ?? null });
     },
     onSuccess: (d) => {
       setFound(d.ticket);
@@ -7178,6 +7264,14 @@ function DoorCheckIn() {
     },
     onError: (e) => setNotice(e.message),
   });
+
+  // Check-in is GATED: the scanner, the code form and the check-in button
+  // only exist on the page once the visitor is door staff signed in with a
+  // DOOR code, or a signed-in promoter (admin included). Anyone else sees
+  // the locked state below — and the server refuses unauthorised check-ins
+  // anyway, so hiding the UI is not the security, it's just the UX.
+  const isPromoter = canDo(account, "promoter");
+  const authorised = staff != null || isPromoter;
 
   return (
     <div className="mx-auto mt-6 max-w-2xl">
@@ -7210,6 +7304,10 @@ function DoorCheckIn() {
         </div>
       </section>
       {staff && <p role="status" className="mt-3 rounded-xl bg-[var(--accent-soft)] px-4 py-2.5 text-sm font-bold text-[var(--accent-deep)]">Door mode: {staff.eventTitle} only — every scan below is checked against this event.</p>}
+      {!staff && isPromoter && <p role="status" className="mt-3 rounded-xl bg-[var(--accent-soft)] px-4 py-2.5 text-sm font-bold text-[var(--accent-deep)]">Signed in as the promoter — you can check in tickets for your own events only. Tickets for other promoters' events will be refused.</p>}
+
+      {authorised ? (
+      <>
 
       <section className="card-elev mt-5 rounded-[22px] p-5 shadow-[var(--shadow-card)]" aria-labelledby="door-scan">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -7334,6 +7432,21 @@ function DoorCheckIn() {
             </p>
           )}
         </div>
+      )}
+      </>
+      ) : (
+      <section className="card-elev mt-5 rounded-[22px] p-5 shadow-[var(--shadow-card)]" aria-labelledby="door-locked">
+        <h2 id="door-locked" className="font-display text-lg font-extrabold">🔒 Check-in is locked</h2>
+        <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
+          Scanning is only for people working the door. Enter your DOOR code
+          above — your promoter gives you one for tonight's event — or sign in
+          as the promoter who listed the event. Without that, no ticket can be
+          checked in from this page.
+        </p>
+        <button type="button" onClick={onNeedAccount} className="btn-ink mt-4 rounded-full px-5 py-2.5 font-bold">
+          Sign in as promoter
+        </button>
+      </section>
       )}
     </div>
   );

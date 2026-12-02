@@ -573,12 +573,14 @@ input[type="search"]::-webkit-search-cancel-button {
   animation: sf-page-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Top progress bar shown while a new page's first data is loading (see
-   App: it only counts queries that have never returned data, and only
-   appears if the load takes longer than 120ms). Fixed to the very top of
-   the viewport, above the sticky header. The bar itself slides across
-   in a loop while it is visible — it is a real loading indicator, not a
-   fake timer: it disappears the moment the data arrives. */
+/* Top progress bar shown while a page is loading (see App). It is
+   shown for at least 600ms on every navigation — even when the data
+   is already cached — plus whenever a page's first data is still
+   arriving. Fixed to the very top of the viewport, above the sticky
+   header. The bar itself slides across in a loop while it is
+   visible — it is a real loading indicator, not a fake timer: the
+   data is fetched as fast as possible and the bar only holds the
+   reveal for that minimum time. */
 .page-progress {
   position: fixed;
   top: 0;
@@ -697,6 +699,7 @@ input[type="search"]::-webkit-search-cancel-button {
   .sections-panel, .sections-backdrop { animation: none; }
   .help-panel { animation: none; }
   .page-enter, .page-progress-bar { animation: none; }
+  .animate-pulse { animation: none; }
   .page-enter { opacity: 1; transform: none; }
   .motion-reveal, .motion-card-in { animation: none; opacity: 1; transform: none; }
   .motion-shine::after { animation: none; display: none; }

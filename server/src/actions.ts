@@ -194,6 +194,34 @@ async function isAdminId(db: Db, accountId: number | null | undefined): Promise<
   const rows = await db.select().from(schema.accounts).where(eq(schema.accounts.id, accountId)).limit(1);
   return rows[0] ? isAdminRow(rows[0]) : false;
 }
+// Door check-in authorisation — enforced server-side (the client-side
+// locked state is only UX, never the security). A ticket may be checked in
+// ONLY by (a) door staff with an ACTIVE DOOR code for that exact event, or
+// (b) the signed-in promoter who owns the event, or the admin account.
+// A bare ticket code on its own authorises nobody: a code can be read off
+// a screenshot, so check-in without one of the above is refused.
+// Returns an error message when refused, or null when authorised.
+async function authoriseCheckIn(
+  db: Db,
+  args: { accountId?: number | null; accessCode?: string; eventId: number },
+): Promise<string | null> {
+  const code = (args.accessCode ?? "").trim().toUpperCase();
+  if (code) {
+    const rows = await db.select().from(schema.eventStaff).where(eq(schema.eventStaff.accessCode, code)).limit(1);
+    const row = rows[0];
+    if (!row || !row.active) return "That door staff code isn't active — check it with the promoter.";
+    if (row.eventId !== args.eventId) return "That door staff code is for a different event — it can't check in tickets here.";
+    return null;
+  }
+  if (args.accountId != null) {
+    const evRows = await db.select().from(schema.events).where(eq(schema.events.id, args.eventId)).limit(1);
+    const ev = evRows[0];
+    if (!ev) return "Event not found.";
+    if (ev.promoterAccountId === args.accountId || (await isAdminId(db, args.accountId))) return null;
+    return "Only the promoter who owns this event (or door staff with a DOOR code for it) can check in its tickets.";
+  }
+  return "Check-in is locked — sign in with a DOOR code for this event, or as the promoter who listed it.";
+}
 // Creates the admin account on first admin sign-in (no registration) and
 // keeps its credentials and capabilities exactly as published, so the
 // admin sign-in always works for testing.
@@ -1399,8 +1427,12 @@ export const Actions = {
 
   checkInTicket: defineAction({
     description:
-      "Door check-in: marks a valid ticket as used so it cannot be used twice. Fails if the ticket was already used or is void.",
-    request: z.object({ code: z.string().trim().min(1).max(40) }),
+      "Door check-in: marks a valid ticket as used so it cannot be used twice. GATED: the caller must prove they may check in this event's tickets — either a signed-in promoter account that owns the event (or the admin account), via accountId, or door staff with an active DOOR code for the event, via accessCode. A ticket code alone is NOT enough and is refused. Fails if the ticket was already used or is void.",
+    request: z.object({
+      code: z.string().trim().min(1).max(40),
+      accountId: z.number().int().positive().nullable().default(null),
+      accessCode: z.string().trim().max(40).default(""),
+    }),
     response: z.object({ ticket: ticketOut }),
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
@@ -1411,6 +1443,8 @@ export const Actions = {
         .limit(1);
       const row = rows[0];
       if (!row) throw new Error("No ticket found with that code.");
+      const refused = await authoriseCheckIn(db, { accountId: args.accountId, accessCode: args.accessCode, eventId: row.eventId });
+      if (refused) throw new Error(refused);
       if (row.status === "used") {
         throw new Error(
           "This ticket has already been used — it cannot be used twice.",
@@ -2413,11 +2447,13 @@ export const Actions = {
   }),
 
   verifyTicketForEvent: defineAction({
-    description: "Event-scoped door check: looks up a ticket by code ONLY if it belongs to the given event. A ticket for a different event is refused, so door staff can only ever see their own event's tickets.",
-    request: z.object({ code: z.string().trim().min(1).max(40), eventId: z.number().int().positive() }),
+    description: "Event-scoped door check: looks up a ticket by code ONLY if it belongs to the given event. A ticket for a different event is refused, so door staff can only ever see their own event's tickets. GATED like check-in: the caller must supply an active DOOR code for the event (accessCode) or a promoter account that owns it (accountId) — a bare code + eventId is refused.",
+    request: z.object({ code: z.string().trim().min(1).max(40), eventId: z.number().int().positive(), accountId: z.number().int().positive().nullable().default(null), accessCode: z.string().trim().max(40).default("") }),
     response: z.object({ ticket: ticketOut.nullable(), wrongEvent: z.boolean() }),
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
+      const refused = await authoriseCheckIn(db, { accountId: args.accountId, accessCode: args.accessCode, eventId: args.eventId });
+      if (refused) throw new Error(refused);
       const rows = await db.select().from(schema.tickets).where(eq(schema.tickets.code, args.code.trim().toUpperCase())).limit(1);
       const row = rows[0];
       if (!row) return { ticket: null, wrongEvent: false };
@@ -2428,8 +2464,8 @@ export const Actions = {
   }),
 
   checkInTicketForEvent: defineAction({
-    description: "Event-scoped door check-in: marks a valid ticket as used ONLY if it belongs to the given event. Refuses tickets for other events, already-used and void tickets.",
-    request: z.object({ code: z.string().trim().min(1).max(40), eventId: z.number().int().positive() }),
+    description: "Event-scoped door check-in: marks a valid ticket as used ONLY if it belongs to the given event. Refuses tickets for other events, already-used and void tickets. GATED: the caller must supply an active DOOR code for the event (accessCode) or a promoter account that owns it (accountId) — a bare code + eventId is refused, because the eventId alone is client-supplied and proves nothing.",
+    request: z.object({ code: z.string().trim().min(1).max(40), eventId: z.number().int().positive(), accountId: z.number().int().positive().nullable().default(null), accessCode: z.string().trim().max(40).default("") }),
     response: z.object({ ticket: ticketOut }),
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
@@ -2437,6 +2473,8 @@ export const Actions = {
       const row = rows[0];
       if (!row) throw new Error("No ticket found with that code.");
       if (row.eventId !== args.eventId) throw new Error("That ticket is for a different event — it can't be checked in here.");
+      const refused = await authoriseCheckIn(db, { accountId: args.accountId, accessCode: args.accessCode, eventId: args.eventId });
+      if (refused) throw new Error(refused);
       if (row.status === "used") throw new Error("This ticket has already been used — it cannot be used twice.");
       if (row.status === "void") throw new Error("This ticket is void (its order was refunded).");
       await db.update(schema.tickets).set({ status: "used", checkedInAt: new Date() }).where(eq(schema.tickets.id, row.id));

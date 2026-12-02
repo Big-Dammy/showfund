@@ -106,6 +106,10 @@ export const FIELDS = {
     "code": {
       "maxLength": 40,
       "required": true
+    },
+    "accountId": {},
+    "accessCode": {
+      "maxLength": 40
     }
   },
   "refundOrder": {
@@ -415,6 +419,10 @@ export const FIELDS = {
       "max": 9007199254740991,
       "type": "number",
       "required": true
+    },
+    "accountId": {},
+    "accessCode": {
+      "maxLength": 40
     }
   },
   "checkInTicketForEvent": {
@@ -426,6 +434,10 @@ export const FIELDS = {
       "max": 9007199254740991,
       "type": "number",
       "required": true
+    },
+    "accountId": {},
+    "accessCode": {
+      "maxLength": 40
     }
   },
   "listContests": {

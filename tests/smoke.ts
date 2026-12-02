@@ -134,13 +134,59 @@ const found = await call("findTickets", { buyerName: "Ticket Buyer", buyerEmail:
 ok("findTickets finds the purchase", (found.tickets as AnyArgs[]).length === 2);
 
 const verified = await call("verifyTicket", { code });
-ok("verifyTicket: genuine + valid", verified.ticket != null && (verified.ticket as AnyArgs).status === "valid", verified);
-const checked = await call("checkInTicket", { code });
-ok("checkInTicket marks used", (checked.ticket as AnyArgs).status === "used", checked);
-const second = await callErr("checkInTicket", { code });
-ok("second check-in refused", second.toLowerCase().includes("already"), second);
-const bogus = await call("verifyTicket", { code: "TKT-XXXXX-XXXXX" });
-ok("verifyTicket: unknown code is not genuine", bogus.ticket === null, bogus);
+ok("verifyTicket: genuine + valid (public read-only lookup stays open)", verified.ticket != null && (verified.ticket as AnyArgs).status === "valid", verified);
+
+// --- door check-in is GATED (security: a ticket code alone must not check anyone in) ---
+// (a) no credentials at all -> refused on every check-in path
+const noAuth = await callErr("checkInTicket", { code });
+ok("checkInTicket with no account and no DOOR code is refused", noAuth.toLowerCase().includes("locked"), noAuth);
+const noAuthEvent = await callErr("checkInTicketForEvent", { code, eventId });
+ok("checkInTicketForEvent with no DOOR code is refused", noAuthEvent.toLowerCase().includes("locked"), noAuthEvent);
+const noAuthVerify = await callErr("verifyTicketForEvent", { code, eventId });
+ok("verifyTicketForEvent with no DOOR code is refused", noAuthVerify.toLowerCase().includes("locked"), noAuthVerify);
+
+// Second promoter + second event, for cross-event / cross-owner tests.
+const reg2 = await call("registerAccount", {
+  displayName: "Second Promoter",
+  email: "promoter2@example.com",
+  pin: "1357",
+  roles: ["promoter"],
+  payoutDetails: "",
+});
+const accountId2 = (reg2.account as AnyArgs).id as number;
+const ev2 = await call("createEvent", {
+  title: "Smoke Test Live Two",
+  promoterName: "Second Promoter",
+  promoterAccountId: accountId2,
+  promoted: false,
+  listingType: "ticketed",
+  publicityFeePence: 0,
+  category: "Concerts",
+  venue: "The Fire Station",
+  city: "Sunderland",
+  venueAddress: "",
+  latitude: null,
+  longitude: null,
+  eventDate: "2027-01-15",
+  eventTime: "19:30",
+  description: "Smoke test event two",
+  imageKey: "concert",
+  tiers: [{ name: "General Admission", pricePence: 2000, quantity: 100 }],
+});
+const eventId2 = ev2.id as number;
+const listed2 = await call("listEvents", { query: "Smoke Test Live Two", category: "" });
+const event2 = (listed2.events as AnyArgs[]).find((e) => e.id === eventId2) as AnyArgs;
+const purchase2 = await call("buyTickets", {
+  eventId: eventId2,
+  tierId: (event2.tiers as AnyArgs[])[0]!.id as number,
+  quantity: 2,
+  buyerName: "Second Buyer",
+  buyerEmail: "buyer2@example.com",
+  holderNames: ["Second One", "Second Two"],
+});
+const bought2 = purchase2.tickets as AnyArgs[];
+const code2 = bought2[0]!.code as string;
+const code2b = bought2[1]!.code as string;
 
 // --- door staff ---
 const invite = await call("inviteDoorStaff", { eventId, accountId, staffName: "Dee Doorman", staffEmail: "" });
@@ -148,6 +194,29 @@ const staffCode = invite.accessCode as string;
 ok("inviteDoorStaff issues DOOR code", staffCode.startsWith("DOOR-"), invite);
 const staffLogin = await call("staffLogin", { accessCode: staffCode });
 ok("staffLogin returns only its event", (staffLogin.event as AnyArgs).id === eventId, staffLogin);
+
+// (b) staff with a DOOR code for event A cannot check in a ticket for event B
+const wrongEvent = await callErr("checkInTicketForEvent", { code: code2, eventId, accessCode: staffCode });
+ok("staff DOOR code for event A cannot check in event B ticket", wrongEvent.toLowerCase().includes("different event"), wrongEvent);
+const fakeCode = await callErr("checkInTicketForEvent", { code, eventId, accessCode: "DOOR-FAKE1-FAKE2" });
+ok("fake DOOR code is refused", fakeCode.toLowerCase().includes("isn't active"), fakeCode);
+const staffVerified = await call("verifyTicketForEvent", { code, eventId, accessCode: staffCode });
+ok("staff verify with DOOR code sees its event ticket", staffVerified.ticket != null, staffVerified);
+// (c) staff with a valid code CAN check in once, and a second check-in is refused
+const checked = await call("checkInTicketForEvent", { code, eventId, accessCode: staffCode });
+ok("staff check-in with DOOR code marks used", (checked.ticket as AnyArgs).status === "used", checked);
+const second = await callErr("checkInTicketForEvent", { code, eventId, accessCode: staffCode });
+ok("second check-in refused", second.toLowerCase().includes("already"), second);
+// (d) promoter: a non-owner is refused, the owning promoter is allowed, admin is allowed
+const notOwner = await callErr("checkInTicket", { code: code2, accountId });
+ok("promoter cannot check in another promoter's ticket", notOwner.toLowerCase().includes("only the promoter"), notOwner);
+const ownerChecked = await call("checkInTicket", { code: code2, accountId: accountId2 });
+ok("owning promoter can check in their own ticket", (ownerChecked.ticket as AnyArgs).status === "used", ownerChecked);
+const adminId = (admin.account as AnyArgs).id as number;
+const adminChecked = await call("checkInTicket", { code: code2b, accountId: adminId });
+ok("admin can check in any event's ticket", (adminChecked.ticket as AnyArgs).status === "used", adminChecked);
+const bogus = await call("verifyTicket", { code: "TKT-XXXXX-XXXXX" });
+ok("verifyTicket: unknown code is not genuine", bogus.ticket === null, bogus);
 
 // --- fundraisers ---
 const camp = await call("createCampaign", {
