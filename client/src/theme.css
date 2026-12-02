@@ -639,6 +639,41 @@ input[type="search"]::-webkit-search-cancel-button {
   animation: sf-spin-slow 22s linear infinite;
 }
 
+/* Header "Create" heart: a real heart shape (SVG in App) that beats
+   gently like a heartbeat when idle and faster while its three actions
+   are fanned out. The glow ring breathes with the beat. The fan-out
+   panel slides down out of the heart and retracts when it closes. */
+@keyframes sf-heartbeat {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+  14% { transform: scale(1.14); box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 18%, transparent); }
+  28% { transform: scale(1); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+  42% { transform: scale(1.08); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); }
+  56% { transform: scale(1); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+}
+@keyframes sf-heartbeat-fast {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 color-mix(in srgb, var(--gold) 55%, transparent); }
+  30% { transform: scale(1.16); box-shadow: 0 0 0 8px color-mix(in srgb, var(--gold) 20%, transparent); }
+  60% { transform: scale(1); box-shadow: 0 0 0 0 color-mix(in srgb, var(--gold) 55%, transparent); }
+}
+.sf-heart {
+  background: linear-gradient(135deg, var(--accent), var(--gold));
+  animation: sf-heartbeat 1.2s ease-in-out infinite;
+  transition: transform 0.15s ease;
+}
+.sf-heart:hover { filter: brightness(1.07); }
+.sf-heart:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sf-heart-open {
+  animation: sf-heartbeat-fast 0.5s ease-in-out infinite;
+}
+@keyframes sf-fanout-in {
+  from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.create-fanout {
+  animation: sf-fanout-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: top right;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .card-hover, .card-img, .btn-accent, .btn-gold, .btn-ink, .btn-white, .glass-chip, .progress-fill {
     transition: none;
@@ -657,6 +692,8 @@ input[type="search"]::-webkit-search-cancel-button {
   .motion-marquee-track,
   .motion-scanline,
   .motion-spin-slow { animation: none; }
+  .sf-heart, .sf-heart-open { animation: none; }
+  .create-fanout { animation: none; }
   .sections-panel, .sections-backdrop { animation: none; }
   .help-panel { animation: none; }
   .page-enter, .page-progress-bar { animation: none; }

@@ -287,6 +287,27 @@ export function App() {
   const [dashboardSection, setDashboardSection] = useState<"events" | "fundraisers" | "voting">(initialPage.dashboardSection ?? "events");
   const [sectionsOpen, setSectionsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  // "Create" heart in the header: the three listing actions (Sell tickets,
+  // Start a fundraiser, Start a vote) fan out from one pulsating heart
+  // instead of taking up three pill buttons in the header.
+  const [createOpen, setCreateOpen] = useState(false);
+  const createRef = useRef<HTMLDivElement | null>(null);
+  // Close the fan-out on Escape or on a click/tap anywhere outside it.
+  useEffect(() => {
+    if (!createOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (createRef.current && !createRef.current.contains(e.target as Node)) setCreateOpen(false);
+    };
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") setCreateOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [createOpen]);
   const [printNode, setPrintNode] = useState<ReactNode>(null);
   const [account, setAccount] = useState<AccountItem | null>(() => loadStoredAccount());
   const updateAccount = (a: AccountItem | null) => { setAccount(a); storeAccount(a); };
@@ -477,30 +498,55 @@ export function App() {
             >
               {account ? `${isAdmin(account) ? "🛡️" : "👤"} ${account.displayName.split(" ")[0]} · ${roleLabel(account)}` : "Sign in / Register"}
             </button>
-            <button
-              type="button"
-              onClick={() => startSellTickets()}
-              className="btn-accent rounded-full px-4 py-2 text-sm font-bold"
-              aria-label={canDo(account, "promoter") ? "Sell tickets — list a show from your account" : "Sell tickets — set up your account first"}
-            >
-              Sell tickets
-            </button>
-            <button
-              type="button"
-              onClick={startFundraiser}
-              className="btn-gold hidden rounded-full px-4 py-2 text-sm font-bold min-[420px]:block"
-              aria-label={canDo(account, "organiser") ? "Start a fundraiser from your account" : "Start a fundraiser — set up your account first"}
-            >
-              Start a fundraiser
-            </button>
-            <button
-              type="button"
-              onClick={startVote}
-              className="btn-ink hidden rounded-full px-4 py-2 text-sm font-bold min-[900px]:block"
-              aria-label={canDo(account, "organiser") ? "Start a voting contest from your account" : "Start a voting contest — set up your account first"}
-            >
-              Start a vote
-            </button>
+            {/* One pulsating heart fans out the three listing actions
+                (Sell tickets / Start a fundraiser / Start a vote). Click
+                the heart again, press Escape, or tap elsewhere to retract
+                them. Sign in / Register stays as its own button. */}
+            <div ref={createRef} className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setCreateOpen((v) => !v)}
+                className={`sf-heart ${createOpen ? "sf-heart-open" : ""} flex h-10 w-10 items-center justify-center rounded-full text-white shadow-[var(--shadow-card)]`}
+                aria-label="Create — sell tickets, start a fundraiser, or start a vote"
+                aria-expanded={createOpen}
+                aria-controls="create-fanout"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                </svg>
+              </button>
+              {createOpen && (
+                <div
+                  id="create-fanout"
+                  className="create-fanout absolute right-0 top-[calc(100%+10px)] z-40 w-[min(320px,calc(100vw-2rem))] rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-[var(--shadow-lift)]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => { setCreateOpen(false); startSellTickets(); }}
+                    className="btn-accent mb-1.5 block w-full rounded-full px-4 py-2.5 text-left text-sm font-bold"
+                    aria-label={canDo(account, "promoter") ? "Sell tickets — list a show from your account" : "Sell tickets — set up your account first"}
+                  >
+                    Sell tickets
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setCreateOpen(false); startFundraiser(); }}
+                    className="btn-gold mb-1.5 block w-full rounded-full px-4 py-2.5 text-left text-sm font-bold"
+                    aria-label={canDo(account, "organiser") ? "Start a fundraiser from your account" : "Start a fundraiser — set up your account first"}
+                  >
+                    Start a fundraiser
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setCreateOpen(false); startVote(); }}
+                    className="btn-ink block w-full rounded-full px-4 py-2.5 text-left text-sm font-bold"
+                    aria-label={canDo(account, "organiser") ? "Start a voting contest from your account" : "Start a voting contest — set up your account first"}
+                  >
+                    Start a vote
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
         <div className="mx-auto max-w-6xl px-4 pb-3.5 pt-3">
