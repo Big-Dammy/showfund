@@ -39,7 +39,7 @@ type TicketItem = ApiResponse<typeof api, "findTickets">["tickets"][number];
 type DonationResult = ApiResponse<typeof api, "donate">;
 type PlaceItem = ApiResponse<typeof api, "searchLocations">["places"][number];
 
-type Tab = "events" | "fundraisers" | "voting" | "tickets" | "door" | "dashboard" | "tools" | "account" | "faq" | "terms";
+type Tab = "home" | "events" | "fundraisers" | "voting" | "leaderboards" | "tickets" | "door" | "dashboard" | "tools" | "account" | "faq" | "terms";
 
 type AccountItem = ApiResponse<typeof api, "loginAccount">["account"];
 
@@ -139,11 +139,11 @@ const HELP_FAQS: { q: string; a: string }[] = [
   },
   {
     q: "What is a free-entry event?",
-    a: "An event with no tickets to sell — a wedding, a party, a church service, an open day. The organiser lists it the Prepay & Keep It All way: they prepay a one-off listing fee (£15 Listed, £35 Boosted or £75 Headline) and guests simply turn up on the day. Free-entry events appear in their own Free entry section on the Events page with a “Free entry” badge.",
+    a: "An event with no tickets to sell — a wedding, a party, a church service, an open day. The organiser lists it the Prepay & Keep It All way: they prepay a one-off listing fee (£15 Listed, £35 Boosted or £75 Headline) and guests simply turn up on the day. Free-entry events appear on the Events page with a “Free entry” badge, and visitors can filter the list to free-entry events only.",
   },
   {
     q: "How does voting work — and who can vote?",
-    a: "Open the Voting section and pick a contest. Each contest shows its rules, its contestants with live vote counters, and exactly who is allowed to vote: some contests are open to everyone, some allow one vote per email address, some need a voting code from the organiser, and some are limited to a registered voters list the organiser provides — only emails on that list can vote, once each. Every contest has opening and closing times set by the organiser and closes automatically when the time is up. Contests use ShowFund's two ways to list: a Free vote contest is Prepay & Keep It All (the organiser prepays a one-off fee, voters pay nothing, one vote per email) and a Paid vote contest is Pay As You Earn (no upfront fee; voters pay per vote and ShowFund takes 10% of vote payments) — the contest page and the home page leaderboards always show which.",
+    a: "Open the Voting section and pick a contest. Each contest shows its rules, its contestants with live vote counters, and exactly who is allowed to vote: some contests are open to everyone, some allow one vote per email address, some need a voting code from the organiser, and some are limited to a registered voters list the organiser provides — only emails on that list can vote, once each. Every contest has opening and closing times set by the organiser and closes automatically when the time is up. Contests use ShowFund's two ways to list: a Free vote contest is Prepay & Keep It All (the organiser prepays a one-off fee, voters pay nothing, one vote per email) and a Paid vote contest is Pay As You Earn (no upfront fee; voters pay per vote and ShowFund takes 10% of vote payments) — the contest page and the leaderboards always show which.",
   },
   {
     q: "Is there an admin sign-in for testing?",
@@ -160,9 +160,11 @@ const HELP_FAQS: { q: string; a: string }[] = [
 ];
 
 const SECTIONS: { tab: Tab; label: string; detail: string }[] = [
+  { tab: "home", label: "Home", detail: "Featured shows, fundraisers and live voting" },
   { tab: "events", label: "Events", detail: "Paid tickets and free-entry events — gigs, games, weddings and more" },
   { tab: "fundraisers", label: "Fundraisers", detail: "Browse every cause raising money now" },
   { tab: "voting", label: "Voting", detail: "Live contests — vote for contestants before time runs out" },
+  { tab: "leaderboards", label: "Leaderboards", detail: "Top fundraisers, trending events and live voting" },
   { tab: "tickets", label: "My tickets", detail: "Your QR tickets, wallet passes and reminders" },
   { tab: "door", label: "Door check-in", detail: "Scan or type a ticket code at the door" },
   { tab: "dashboard", label: "My dashboard", detail: "Your events, fundraisers, voting contests, sales and door staff" },
@@ -172,7 +174,9 @@ const SECTIONS: { tab: Tab; label: string; detail: string }[] = [
 ];
 
 export function App() {
-  const [tab, setTab] = useState<Tab>("events");
+  const [tab, setTab] = useState<Tab>("home");
+  // Category chosen from the home page chips — carried into the Events page.
+  const [eventCategory, setEventCategory] = useState("");
   const [route, setRoute] = useState<Route>({ name: "home" });
   const [sectionsOpen, setSectionsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -293,7 +297,7 @@ export function App() {
           </button>
           <button
             type="button"
-            onClick={() => goTab("events")}
+            onClick={() => goTab("home")}
             className="flex items-center gap-2.5 text-left"
             aria-label="ShowFund home"
           >
@@ -350,6 +354,27 @@ export function App() {
             onCreateContest={startVote}
           />
         </div>
+        <nav aria-label="Main pages" className="mx-auto hidden max-w-6xl items-center gap-1 px-4 pb-3 md:flex">
+          {([
+            { tab: "home", label: "Home" },
+            { tab: "events", label: "Events" },
+            { tab: "fundraisers", label: "Fundraisers" },
+            { tab: "voting", label: "Voting" },
+            { tab: "leaderboards", label: "Leaderboards" },
+            { tab: "tools", label: "Planner tools" },
+            { tab: "faq", label: "Help" },
+          ] as const).map(({ tab: t, label }) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => goTab(t)}
+              aria-current={tab === t && route.name === "home" ? "page" : undefined}
+              className={`rounded-full px-3.5 py-1.5 text-sm font-bold ${tab === t && route.name === "home" ? "bg-[var(--ink)] text-[var(--on-ink)]" : "text-[var(--dim)] hover:bg-[var(--surface-alt)] hover:text-[var(--text)]"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
       </header>
 
       {/* All sections live in this side panel, called out by the Sections
@@ -528,17 +553,14 @@ export function App() {
             onBrowse={() => goTab("fundraisers")}
           />
         )}
+        {route.name === "home" && tab === "home" && (
+          <HomePage onOpen={(id) => setRoute({ name: "event", id })} onOpenCampaign={(id) => setRoute({ name: "campaign", id })} onOpenContest={(id) => setRoute({ name: "contest", id })} onGoTab={goTab} onPickCategory={(c) => { setEventCategory(c); goTab("events"); }} />
+        )}
         {route.name === "home" && tab === "events" && (
-          <>
-            <EventsHome onOpen={(id) => setRoute({ name: "event", id })} onOpenCampaign={(id) => setRoute({ name: "campaign", id })} onOpenContest={(id) => setRoute({ name: "contest", id })} onGoTab={goTab} />
-            {/* Customer care sits at the bottom of the home page as a
-                collapsed teaser only — the full Help & FAQ loads when the
-                visitor clicks "Open Help & FAQ". The dedicated FAQ tab
-                opens expanded, since reaching it is already a click. */}
-            <div className="mt-16 border-t border-[var(--border)] pt-10">
-              <FaqSection embedded onGoTab={goTab} onSellTickets={startSellTickets} onStartFundraiser={startFundraiser} />
-            </div>
-          </>
+          <EventsHome onOpen={(id) => setRoute({ name: "event", id })} category={eventCategory} onPickCategory={setEventCategory} />
+        )}
+        {route.name === "home" && tab === "leaderboards" && (
+          <Leaderboards onOpenEvent={(id) => setRoute({ name: "event", id })} onOpenCampaign={(id) => setRoute({ name: "campaign", id })} onOpenContest={(id) => setRoute({ name: "contest", id })} />
         )}
         {route.name === "home" && tab === "fundraisers" && (
           <CampaignsHome onOpen={(id) => setRoute({ name: "campaign", id })} />
@@ -581,7 +603,9 @@ export function App() {
           <nav aria-label="Explore">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--on-ink-dim)]">Explore</p>
             <ul className="mt-3 grid gap-2 text-sm font-medium">
+              <li><button type="button" className="hover:text-[var(--gold-bright)]" onClick={() => goTab("home")}>Home</button></li>
               <li><button type="button" className="hover:text-[var(--gold-bright)]" onClick={() => goTab("events")}>Events near you</button></li>
+              <li><button type="button" className="hover:text-[var(--gold-bright)]" onClick={() => goTab("leaderboards")}>Leaderboards</button></li>
               <li><button type="button" className="hover:text-[var(--gold-bright)]" onClick={() => goTab("fundraisers")}>Fundraisers</button></li>
               <li><button type="button" className="hover:text-[var(--gold-bright)]" onClick={() => goTab("voting")}>Voting contests</button></li>
               <li><button type="button" className="hover:text-[var(--gold-bright)]" onClick={() => goTab("tickets")}>My tickets</button></li>
@@ -790,7 +814,7 @@ const FAQ_GROUPS: { title: string; qas: { q: string; a: string }[] }[] = [
     title: "Listing an event",
     qas: [
       { q: "What do I need to list an event?", a: "A ShowFund account with Sell tickets switched on. Listing takes a few minutes: title, category (Concerts, Comedy, Sports, Community, Theatre & Festivals), venue and city, date and time, a description, and — for a paid-tickets event — your ticket tiers with prices and quantities. You can also drop a pin on the exact location with Add location from map, which helps you sell and gives buyers directions." },
-      { q: "What are the two ways to list an event?", a: "Paid tickets (Pay As You Earn): you sell tickets with QR codes for the door and pay nothing upfront — ShowFund takes a cut of the ticket money instead, 2% of sales on a standard listing or 3% altogether on a promoted one. Free entry (Prepay & Keep It All): no tickets at all — for a wedding, party, service or open day, you prepay a one-off listing fee and guests just turn up. The Events page shows the two kinds in their own sections: Paid tickets and Free entry." },
+      { q: "What are the two ways to list an event?", a: "Paid tickets (Pay As You Earn): you sell tickets with QR codes for the door and pay nothing upfront — ShowFund takes a cut of the ticket money instead, 2% of sales on a standard listing or 3% altogether on a promoted one. Free entry (Prepay & Keep It All): no tickets at all — for a wedding, party, service or open day, you prepay a one-off listing fee and guests just turn up. On the Events page you can filter between Paid tickets and Free entry." },
       { q: "What does it cost to sell tickets?", a: "Paid-tickets events are Pay As You Earn: ShowFund takes 2% of ticket sales on a standard listing — no hidden service charges — or 3% altogether if the event is promoted. Your dashboard shows, per event, what was taken, the fee, and what you keep." },
       { q: "Can buyers find the venue easily?", a: "Yes. If you dropped a map pin, the event page and the checkout show a Venue & directions block with a mini map and a Get directions button (driving, walking or public transport) before the buyer pays, and the same directions are on their ticket." },
     ],
@@ -806,7 +830,7 @@ const FAQ_GROUPS: { title: string; qas: { q: string; a: string }[] }[] = [
   {
     title: "Promoting an event",
     qas: [
-      { q: "What does Promote do?", a: "Promoted events get a labelled Promoted spotlight section on the home page with bigger cards, sit at the top of the events list and higher in search, and carry a ★ Promoted badge so buyers can see they are promoted. You can switch promotion on when you list, or later from your dashboard, and stop it the same way." },
+      { q: "What does Promote do?", a: "Promoted events get a labelled Promoted spotlight at the top of the Events page with bigger cards, sit at the top of the events list and higher in search, and carry a ★ Promoted badge so buyers can see they are promoted. You can switch promotion on when you list, or later from your dashboard, and stop it the same way." },
       { q: "How much does promotion cost?", a: "The fee on a promoted event is 3% of ticket sales altogether — not 2% + 3%. Standard listings pay 2%; promoted listings pay 3% total, and that is the whole fee." },
     ],
   },
@@ -814,15 +838,15 @@ const FAQ_GROUPS: { title: string; qas: { q: string; a: string }[] }[] = [
     title: "Fundraising & donations",
     qas: [
       { q: "How do I start a fundraiser?", a: "You need a ShowFund account with Raise funds switched on. Create the fundraiser with its title, category (Medical & Health, Community, Education, Emergency Relief, Animals, Other Causes), who the money is for, a one-line cause summary, your story and a goal amount — and pick how it is paid for: Share the Raise or Prepaid in Full." },
-      { q: "What does it cost to run a fundraiser?", a: "Fundraisers use the same two ways to list as everything on ShowFund. Share the Raise (Pay As You Earn): nothing to pay upfront, and ShowFund takes 5% of the donations as they come in — the fundraiser page and your dashboard always show the amount raised, the 5% fee and what you receive. Prepaid in Full (Prepay & Keep It All): you prepay a one-off listing fee when you start — £10 Starter, £25 Standard or £50 Premium — and keep 100% of every donation. The Fundraisers page shows the two kinds in their own sections, and every fundraiser is badged with its plan." },
+      { q: "What does it cost to run a fundraiser?", a: "Fundraisers use the same two ways to list as everything on ShowFund. Share the Raise (Pay As You Earn): nothing to pay upfront, and ShowFund takes 5% of the donations as they come in — your dashboard shows the amount raised, the 5% fee and what you receive. Prepaid in Full (Prepay & Keep It All): you prepay a one-off listing fee when you start — £10 Starter, £25 Standard or £50 Premium — and keep 100% of every donation." },
       { q: "How do I donate?", a: "Open the fundraiser, enter an amount and your card details, and donate. Your donation adds to the total raised straight away. You can donate anonymously, and you can leave a message for the organiser." },
-      { q: "How do I know a fundraiser is progressing?", a: "Every fundraiser shows a progress bar of raised versus goal, a top-donors list, and updates posted by the organiser. The home page also runs a Highest fund raised this week leaderboard, updated live from real donations." },
+      { q: "How do I know a fundraiser is progressing?", a: "Every fundraiser shows a progress bar of raised versus goal, a top-donors list, and updates posted by the organiser. The Leaderboards page also runs a Highest fund raised this week leaderboard, updated live from real donations." },
     ],
   },
   {
     title: "Voting contests",
     qas: [
-      { q: "How do I vote?", a: "Open the Voting section, pick a contest that is open, choose your contestant, and enter your name and email. Some contests also ask for a voting code from the organiser, and registered-voter contests only accept emails on the organiser's list. Your vote is counted straight away — the counters and bars on the contest page and on the home page leaderboards move as votes come in." },
+      { q: "How do I vote?", a: "Open the Voting section, pick a contest that is open, choose your contestant, and enter your name and email. Some contests also ask for a voting code from the organiser, and registered-voter contests only accept emails on the organiser's list. Your vote is counted straight away — the counters and bars on the contest page and on the Leaderboards page move as votes come in." },
       { q: "Why do I have to give an email to vote?", a: "Your email is your voter ID on ShowFund: it is how the one-vote-per-person rule is enforced, in every contest. The same email cannot vote twice in the same contest, whichever contestant it picks." },
       { q: "Who is allowed to vote in a contest?", a: "The organiser chooses when they create the contest, and the contest page states it plainly: Open to everyone (one vote per email), One vote per email address, Voting code required (the organiser shares a code with their voters), or Registered voters only (the organiser uploads a list of voter emails — the closest equivalent of an electoral roll — and only those emails can vote, once each)." },
       { q: "Could ShowFund run a real country election?", a: "Not as it stands — and it should not be used for a binding national or local government election. A real election needs checks ShowFund does not do: verifying each voter against the official electoral register, checking government-issued photo ID and eligibility (citizenship, age, address) through a certified identity provider, issuing a unique voter credential tied to the person's official voter record, and independent auditing and certification of the result. ShowFund's registered-voters list plus one-vote-per-email is designed for talent shows, awards, school and community votes — the organiser's own list is the register for those. For an official election you would need the electoral authority's register and ID verification connected and the process legally approved first." },
@@ -1024,7 +1048,7 @@ const TERMS_SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "8. Paid tickets, free entry listings and promotion fees",
     body: [
-      "Events are listed one of two ways. Paid tickets (Pay As You Earn): the promoter sells tickets through ShowFund and pays nothing upfront; ShowFund's fee is 2% of ticket sales for a standard listing, taken from the takings. Free entry (Prepay & Keep It All): no tickets are sold — the listing is for an event guests simply turn up to, such as a wedding, party, service or open day. The promoter prepays one flat listing fee when listing — £15 (Listed), £35 (Boosted) or £75 (Headline) — keeps 100% of anything they take themselves, and entry on the day is the promoter's responsibility. Free-entry listings are labelled “Free entry” and appear in the Free entry section of the Events page.",
+      "Events are listed one of two ways. Paid tickets (Pay As You Earn): the promoter sells tickets through ShowFund and pays nothing upfront; ShowFund's fee is 2% of ticket sales for a standard listing, taken from the takings. Free entry (Prepay & Keep It All): no tickets are sold — the listing is for an event guests simply turn up to, such as a wedding, party, service or open day. The promoter prepays one flat listing fee when listing — £15 (Listed), £35 (Boosted) or £75 (Headline) — keeps 100% of anything they take themselves, and entry on the day is the promoter's responsibility. Free-entry listings are labelled “Free entry” and appear on the Events page, where visitors can filter to them.",
       "A promoted listing pays 3% in total (not 2% + 3%). Promoted events are always labelled as promoted wherever they appear, including the home-page Promoted section and search. Fees are shown in the promoter's dashboard per event before and after promotion is switched on.",
     ],
   },
@@ -1032,8 +1056,8 @@ const TERMS_SECTIONS: { title: string; body: string[] }[] = [
     title: "9. Fundraising and donations",
     body: [
       "Organisers describe their cause, beneficiary and goal when creating a fundraiser, and are responsible for the truth of what they publish and for using donations for the stated cause. Donations add to the fundraiser's total immediately and are shown with the donor's name (or as Anonymous) unless the donor chooses otherwise.",
-      "Fundraisers are listed one of two ways, chosen when the fundraiser is created and badged on its page. Share the Raise (Pay As You Earn): nothing is paid upfront and ShowFund takes 5% of donations as they come in; the organiser's dashboard shows the amount raised, the fee and the amount the organiser receives. Prepaid in Full (Prepay & Keep It All): the organiser prepays a one-off listing fee — £10 (Starter), £25 (Standard) or £50 (Premium) in this test version, a demo payment — and keeps 100% of donations. The fee plan cannot be changed once donations have been received.",
-      "Organisers may post updates to their fundraiser page; updates must relate to the cause. Leaderboards on the home page, including Highest fund raised this week, are calculated from recorded donations and ticket sales and may change as new donations and sales arrive.",
+      "Fundraisers are listed one of two ways, chosen when the fundraiser is created; the organiser's dashboard shows the plan and the running fee totals. Share the Raise (Pay As You Earn): nothing is paid upfront and ShowFund takes 5% of donations as they come in; the organiser's dashboard shows the amount raised, the fee and the amount the organiser receives. Prepaid in Full (Prepay & Keep It All): the organiser prepays a one-off listing fee — £10 (Starter), £25 (Standard) or £50 (Premium) in this test version, a demo payment — and keeps 100% of donations. The fee plan cannot be changed once donations have been received.",
+      "Organisers may post updates to their fundraiser page; updates must relate to the cause. Leaderboards on the Leaderboards page, including Highest fund raised this week, are calculated from recorded donations and ticket sales and may change as new donations and sales arrive.",
       "In this test version donations are demo donations — no real money is collected or paid out.",
     ],
   },
@@ -1130,6 +1154,20 @@ const SECTION_SUGGESTIONS: {
   target: SearchTarget;
 }[] = [
   {
+    label: "Home",
+    detail: "Featured shows, fundraisers and live voting",
+    badge: "Section",
+    keywords: "home start front page featured",
+    target: { kind: "tab", tab: "home" },
+  },
+  {
+    label: "Leaderboards",
+    detail: "Top fundraisers, trending events and live voting",
+    badge: "Section",
+    keywords: "leaderboards trending top live rankings charts",
+    target: { kind: "tab", tab: "leaderboards" },
+  },
+  {
     label: "Events",
     detail: "Browse every show, gig and game on sale",
     badge: "Section",
@@ -1187,14 +1225,14 @@ const SECTION_SUGGESTIONS: {
   },
   {
     label: "Sell tickets",
-    detail: "List an event — paid tickets, or a prepaid free-entry listing",
+    detail: "List an event — paid tickets, or a free-entry listing",
     badge: "Start",
     keywords: "sell tickets list a show create event promoter publicity free entry wedding party add",
     target: { kind: "createEvent" },
   },
   {
     label: "Start a fundraiser",
-    detail: "Raise money for a cause — Share the Raise or Prepaid in Full",
+    detail: "Raise money for a cause",
     badge: "Start",
     keywords: "start fundraiser create campaign raise money charity cause add",
     target: { kind: "createCampaign" },
@@ -1208,7 +1246,7 @@ const SECTION_SUGGESTIONS: {
   },
   {
     label: "Start a voting contest",
-    detail: "Free (prepaid) or paid votes — contestants, rules and voting times",
+    detail: "Free or paid votes — contestants, rules and voting times",
     badge: "Start",
     keywords: "start voting contest create vote election poll contestants add organise",
     target: { kind: "createContest" },
@@ -1308,7 +1346,7 @@ function GlobalSearch({
         key: `campaign-${c.id}`,
         label: c.title,
         detail: `${c.category} · ${money(c.raisedPence)} raised of ${money(c.goalPence)} goal`,
-        badge: c.feeModel === "prepaid" ? "Prepaid in Full" : "Share the Raise",
+        badge: "Fundraiser",
         target: { kind: "campaign", id: c.id },
       }));
     const contestItems = (contests.data?.contests ?? [])
@@ -3185,9 +3223,6 @@ function HomeWelcome({
   onOpenContest: (id: number) => void;
   onGoTab: (t: Tab) => void;
 }) {
-  const scrollToEvents = () => {
-    document.getElementById("upcoming-events")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
   const campaignPct = topCampaign && topCampaign.goalPence > 0
     ? Math.min(100, Math.round((topCampaign.raisedPence / topCampaign.goalPence) * 100))
     : 0;
@@ -3216,7 +3251,7 @@ function HomeWelcome({
             What do you want to do today?
           </p>
           <div className="motion-reveal motion-reveal-3 mt-5 flex max-w-xl flex-wrap gap-2" role="group" aria-label="Jump to a section or category">
-            <button type="button" onClick={() => { onPickCategory(""); scrollToEvents(); }} className="glass-chip rounded-full px-4.5 py-2.5 text-sm font-bold" aria-label="Browse tickets — go to upcoming events">
+            <button type="button" onClick={() => onPickCategory("")} className="glass-chip rounded-full px-4.5 py-2.5 text-sm font-bold" aria-label="Browse tickets — go to upcoming events">
               Tickets
             </button>
             <button type="button" onClick={() => onGoTab("fundraisers")} className="glass-chip rounded-full px-4.5 py-2.5 text-sm font-bold" aria-label="Go to Fundraising">
@@ -3234,7 +3269,7 @@ function HomeWelcome({
                 type="button"
                 aria-pressed={category === c}
                 aria-label={`Show ${c} events`}
-                onClick={() => { onPickCategory(c); scrollToEvents(); }}
+                onClick={() => onPickCategory(c)}
                 className={`glass-chip rounded-full px-4.5 py-2.5 text-sm font-bold ${category === c ? "glass-chip-on" : ""}`}
               >
                 {c}
@@ -3337,19 +3372,19 @@ function HomeWelcome({
   );
 }
 
-function EventsHome({ onOpen, onOpenCampaign, onOpenContest, onGoTab }: { onOpen: (id: number) => void; onOpenCampaign: (id: number) => void; onOpenContest: (id: number) => void; onGoTab: (t: Tab) => void }) {
-  const [query, setQuery] = useState("");
+// ---------- Home page ----------
+//
+// Short and clean, like a standard site: the masthead, one featured show,
+// three "explore" cards, and a small preview of each section (3 items)
+// with a "See all" that loads the full page. Everything else lives on its
+// own page behind a click — leaderboards, the full event list, fundraisers
+// and voting are NOT stacked here any more.
+function HomePage({ onOpen, onOpenCampaign, onOpenContest, onGoTab, onPickCategory }: { onOpen: (id: number) => void; onOpenCampaign: (id: number) => void; onOpenContest: (id: number) => void; onGoTab: (t: Tab) => void; onPickCategory: (c: string) => void }) {
   const [category, setCategory] = useState("");
-  const events = useQuery({
-    queryKey: ["events", { query, category }],
-    queryFn: () => api.listEvents({ query, category }),
-  });
-  const featured = useQuery({
+  const eventsQ = useQuery({
     queryKey: ["events", { query: "", category: "" }],
     queryFn: () => api.listEvents({ query: "", category: "" }),
   });
-  // Spotlight data for the welcome masthead's glass cards — same query
-  // keys the global search uses, so these lists come from the shared cache.
   const campaignsQ = useQuery({
     queryKey: ["campaigns", { query: "", category: "" }],
     queryFn: () => api.listCampaigns({ query: "", category: "" }),
@@ -3358,15 +3393,12 @@ function EventsHome({ onOpen, onOpenCampaign, onOpenContest, onGoTab }: { onOpen
     queryKey: ["contests", { query: "", category: "" }],
     queryFn: () => api.listContests({ query: "", category: "" }),
   });
-  const hero = featured.data?.events.find((e) => e.promoted) ?? featured.data?.events[0];
+  const hero = eventsQ.data?.events.find((e) => e.promoted) ?? eventsQ.data?.events[0];
   const topCampaign = [...(campaignsQ.data?.campaigns ?? [])].sort((a, b) => b.raisedPence - a.raisedPence)[0];
   const liveContest = contestsQ.data?.contests.find((c) => c.status === "open");
-  const list = events.data?.events ?? [];
-  // The two ways to list, shown as two sections: Paid tickets (Pay As You
-  // Earn) and Free entry (Prepay & Keep It All).
-  const paidEvents = list.filter((e) => e.listingType !== "publicity");
-  const freeEvents = list.filter((e) => e.listingType === "publicity");
-  const promotedList = (featured.data?.events ?? []).filter((e) => e.promoted);
+  const previewEvents = (eventsQ.data?.events ?? []).slice(0, 3);
+  const previewCampaigns = [...(campaignsQ.data?.campaigns ?? [])].sort((a, b) => b.raisedPence - a.raisedPence).slice(0, 3);
+  const previewContests = (contestsQ.data?.contests ?? []).filter((c) => c.status === "open").slice(0, 3);
 
   return (
     <div>
@@ -3375,14 +3407,14 @@ function EventsHome({ onOpen, onOpenCampaign, onOpenContest, onGoTab }: { onOpen
         topCampaign={topCampaign}
         liveContest={liveContest}
         category={category}
-        onPickCategory={setCategory}
+        onPickCategory={(c) => { setCategory(c); onPickCategory(c); }}
         onOpen={onOpen}
         onOpenCampaign={onOpenCampaign}
         onOpenContest={onOpenContest}
         onGoTab={onGoTab}
       />
 
-      {!hero && featured.isPending && (
+      {!hero && eventsQ.isPending && (
         <div className="mt-6 h-[340px] w-full animate-pulse rounded-[28px] bg-[var(--surface-alt)] sm:h-[440px]" aria-label="Loading featured show" aria-busy="true" />
       )}
 
@@ -3394,7 +3426,6 @@ function EventsHome({ onOpen, onOpenCampaign, onOpenContest, onGoTab }: { onOpen
             className="motion-hero-img h-[340px] w-full object-cover sm:h-[440px]"
           />
           <div className="hero-shade absolute inset-0" />
-          {/* Drifting stage-light beams over the photo */}
           <div className="motion-beam left-[16%]" aria-hidden />
           <div className="motion-beam motion-beam-alt right-[14%]" aria-hidden />
           <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-8">
@@ -3441,7 +3472,6 @@ function EventsHome({ onOpen, onOpenCampaign, onOpenContest, onGoTab }: { onOpen
               </button>
               {hero.listingType !== "publicity" && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-3 text-sm font-semibold backdrop-blur">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z" /></svg>
                   QR ticket included
                 </span>
               )}
@@ -3450,83 +3480,102 @@ function EventsHome({ onOpen, onOpenCampaign, onOpenContest, onGoTab }: { onOpen
         </section>
       )}
 
-      {!hero && featured.isSuccess && (
-        <section className="relative mt-6 overflow-hidden rounded-[28px] shadow-[var(--shadow-lift)]" style={{ background: "var(--grad-ink)" }}>
-          <div className="dot-grid motion-drift absolute inset-0" aria-hidden />
-          {/* Warm stage glow orbs + sweeping light beams */}
-          <div className="motion-orb left-[62%] top-[-70px] h-56 w-56 bg-[#e63b21]/35" aria-hidden />
-          <div className="motion-orb right-[-40px] top-[46%] h-44 w-44 bg-[#dd8f1c]/30" style={{ animationDelay: "2.4s" }} aria-hidden />
-          <div className="motion-beam left-[58%]" aria-hidden />
-          <div className="motion-beam motion-beam-alt right-[6%]" aria-hidden />
-          <div className="relative p-6 text-[var(--on-ink)] sm:p-10">
-            <span className="motion-reveal btn-gold inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em]">
-              <EqualizerBars />
-              For every promoter &amp; every cause — small or big
-            </span>
-            <h1 className="motion-reveal motion-reveal-1 font-display mt-4 max-w-xl text-4xl font-extrabold leading-[0.98] tracking-tight sm:text-[54px]">
-              See it live.<br />Fund what <span className="text-[var(--gold-bright)]">matters.</span>
-            </h1>
-            <p className="motion-reveal motion-reveal-2 mt-3 max-w-lg text-base leading-relaxed text-[var(--on-ink-dim)]">
-              Buy tickets to shows of every size — intimate gigs, club nights,
-              theatre runs and stadium events — every ticket comes with a QR
-              code for the door — chip in to a fundraiser and get a receipt
-              worth keeping, or vote in a live contest before its closing
-              time. No events are listed yet: the first promoter to
-              sell tickets starts the party.
-            </p>
-            <div className="mt-6 grid gap-3 sm:grid-cols-3">
-              {[
-                ["Keep more of every sale", "Low, clear fees — no hidden service charges eating into your takings, whether it's a 50-cap room or a 50,000-seat stadium."],
-                ["QR door check-in, built in", "Every ticket scans once at the door — one entrance or ten. No extra kit, no paper lists."],
-                ["No lock-in, ever", "List in minutes, sell here and anywhere else. Your event, your rules — at any scale."],
-              ].map(([title, body], i) => (
-                <div
-                  key={title}
-                  className="motion-reveal rounded-2xl border border-white/12 bg-white/[0.06] p-4 backdrop-blur"
-                  style={{ animationDelay: `${0.35 + i * 0.12}s` }}
-                >
-                  <p className="font-display flex items-center gap-2 text-[15px] font-bold">
-                    {i === 1 && <EqualizerBars className="text-[var(--gold-bright)]" />}
-                    {title}
-                  </p>
-                  <p className="mt-1 text-[13px] leading-relaxed text-[var(--on-ink-dim)]">{body}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
       <MotionTicker />
 
-      <section aria-label="Locate event — check any ticket" className="mt-8 lg:hidden">
-        <LocateEvent onOpen={onOpen} className="mx-auto w-full max-w-md shadow-[var(--shadow-lift)] ring-1 ring-[var(--border)]" />
+      {/* Explore — one card per section, each loading its own page. */}
+      <section aria-label="Explore ShowFund" className="mt-10">
+        <h2 className="font-display text-[28px] font-extrabold leading-none tracking-tight">What do you want to do?</h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+          {([
+            { label: "🎟️ Events", body: "Gigs, comedy, sport and community nights — buy tickets with a QR code for the door, or find a free-entry event.", run: () => onGoTab("events") },
+            { label: "💛 Fundraisers", body: "Causes raising money now — donate, follow the progress bar, and get a printable receipt.", run: () => onGoTab("fundraisers") },
+            { label: "🗳️ Voting", body: "Live contests with counters that move as votes land — vote before the closing time.", run: () => onGoTab("voting") },
+          ] as const).map((c) => (
+            <button key={c.label} type="button" onClick={c.run} className="card-elev card-hover rounded-[22px] p-5 text-left shadow-[var(--shadow-card)]">
+              <span className="font-display block text-xl font-extrabold leading-tight">{c.label}</span>
+              <span className="mt-1.5 block text-sm leading-relaxed text-[var(--dim)]">{c.body}</span>
+              <span className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-[var(--accent)]">See all <span aria-hidden>→</span></span>
+            </button>
+          ))}
+        </div>
       </section>
 
-      <Leaderboards onOpenEvent={onOpen} onOpenCampaign={onOpenCampaign} onOpenContest={onOpenContest} />
-
-      {promotedList.length > 0 && (
-        <section aria-label="Promoted events" className="mt-10">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="font-display text-[28px] font-extrabold leading-none tracking-tight">Promoted</h2>
-            <span className="btn-accent rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em]">Promoted</span>
+      {previewEvents.length > 0 && (
+        <section aria-label="Upcoming events preview" className="mt-12">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <h2 className="font-display text-[28px] font-extrabold leading-none tracking-tight">Upcoming events</h2>
+            <button type="button" onClick={() => onGoTab("events")} className="text-sm font-bold text-[var(--accent)]">See all events →</button>
           </div>
-          <p className="mt-1.5 text-sm text-[var(--dim)]">Promoters who chose Promote (3% total fee) get this spotlight — bigger cards, top of the list and top of search. Always labelled, never hidden advertising.</p>
-          <div className="mt-4 grid gap-6 lg:grid-cols-2">
-            {promotedList.map((event, i) => (
-              <EventCard key={event.id} event={event} index={i} onOpen={onOpen} large />
+          <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {previewEvents.map((event, i) => (
+              <EventCard key={event.id} event={event} index={i} onOpen={onOpen} />
             ))}
           </div>
         </section>
       )}
 
-      <div id="upcoming-events" className="mt-12 flex scroll-mt-36 flex-col gap-3 sm:flex-row sm:items-end">
-        <div>
-          <h2 className="font-display text-[28px] font-extrabold leading-none tracking-tight">
-            Upcoming events
-          </h2>
-          <p className="mt-1.5 text-sm text-[var(--dim)]">Shows of every size — intimate gigs to stadium nights — listed by the promoters themselves.</p>
-        </div>
+      {previewCampaigns.length > 0 && (
+        <section aria-label="Top fundraisers preview" className="mt-12">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <h2 className="font-display text-[28px] font-extrabold leading-none tracking-tight">Top fundraisers</h2>
+            <button type="button" onClick={() => onGoTab("fundraisers")} className="text-sm font-bold text-[var(--accent)]">See all fundraisers →</button>
+          </div>
+          <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {previewCampaigns.map((campaign) => (
+              <CampaignCard key={campaign.id} campaign={campaign} onOpen={onOpenCampaign} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {previewContests.length > 0 && (
+        <section aria-label="Live voting preview" className="mt-12">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <h2 className="font-display text-[28px] font-extrabold leading-none tracking-tight">Live voting</h2>
+            <button type="button" onClick={() => onGoTab("voting")} className="text-sm font-bold text-[var(--accent)]">See all contests →</button>
+          </div>
+          <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {previewContests.map((contest) => (
+              <ContestCard key={contest.id} contest={contest} onOpen={onOpenContest} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section aria-label="Locate event — check any ticket" className="mt-12">
+        <LocateEvent onOpen={onOpen} className="mx-auto w-full max-w-md shadow-[var(--shadow-lift)] ring-1 ring-[var(--border)]" />
+      </section>
+    </div>
+  );
+}
+
+function EventsHome({ onOpen, category, onPickCategory }: { onOpen: (id: number) => void; category: string; onPickCategory: (c: string) => void }) {
+  const [query, setQuery] = useState("");
+  // Visitor filter only: do I need a ticket, or is it free entry? It says
+  // nothing about how the listing was paid for — that is between the
+  // organiser and ShowFund.
+  const [typeFilter, setTypeFilter] = useState<"all" | "ticketed" | "publicity">("all");
+  const [visible, setVisible] = useState(9);
+  const events = useQuery({
+    queryKey: ["events", { query, category }],
+    queryFn: () => api.listEvents({ query, category }),
+  });
+  useEffect(() => { setVisible(9); }, [query, category, typeFilter]);
+  const list = events.data?.events ?? [];
+  const promotedList = list.filter((e) => e.promoted).slice(0, 2);
+  const filtered = list.filter((e) =>
+    typeFilter === "all" ? true : typeFilter === "ticketed" ? e.listingType !== "publicity" : e.listingType === "publicity",
+  );
+  const shown = filtered.slice(0, visible);
+
+  return (
+    <div>
+      <section className="mt-5">
+        <h1 className="font-display text-4xl font-extrabold leading-[0.98] tracking-tight sm:text-5xl">Events</h1>
+        <p className="mt-2 max-w-xl text-base leading-relaxed text-[var(--dim)]">Shows of every size — intimate gigs to stadium nights — listed by the promoters themselves.</p>
+      </section>
+
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end">
         <label className="relative sm:ml-auto">
           <span className="sr-only">Search events</span>
           <svg className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--dim)]" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
@@ -3547,7 +3596,7 @@ function EventsHome({ onOpen, onOpenCampaign, onOpenContest, onGoTab }: { onOpen
             key={c || "all"}
             type="button"
             aria-pressed={category === c}
-            onClick={() => setCategory(c)}
+            onClick={() => onPickCategory(c)}
             className={`chip-btn rounded-full px-4 py-2 text-sm font-semibold ${
               category === c
                 ? "btn-accent"
@@ -3559,13 +3608,50 @@ function EventsHome({ onOpen, onOpenCampaign, onOpenContest, onGoTab }: { onOpen
         ))}
       </div>
 
+      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Ticket or free entry">
+        {([
+          { key: "all", label: "All" },
+          { key: "ticketed", label: "Paid tickets" },
+          { key: "publicity", label: "Free entry" },
+        ] as const).map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            aria-pressed={typeFilter === f.key}
+            onClick={() => setTypeFilter(f.key)}
+            className={`chip-btn rounded-full px-4 py-2 text-sm font-semibold ${
+              typeFilter === f.key
+                ? "btn-ink"
+                : "border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]"
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {promotedList.length > 0 && typeFilter === "all" && !query && (
+        <section aria-label="Promoted events" className="mt-10">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="font-display text-[28px] font-extrabold leading-none tracking-tight">Promoted</h2>
+            <span className="btn-accent rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em]">Promoted</span>
+          </div>
+          <p className="mt-1.5 text-sm text-[var(--dim)]">Promoted events get a spotlight here — bigger cards, top of the list and top of search. Always labelled, never hidden advertising.</p>
+          <div className="mt-4 grid gap-6 lg:grid-cols-2">
+            {promotedList.map((event, i) => (
+              <EventCard key={event.id} event={event} index={i} onOpen={onOpen} large />
+            ))}
+          </div>
+        </section>
+      )}
+
       {events.isPending && <ListSkeleton />}
       {events.isError && (
         <p className="mt-8 font-medium text-[var(--accent)]">
           Events couldn't load. Pull to retry in a moment.
         </p>
       )}
-      {events.isSuccess && list.length === 0 && (
+      {events.isSuccess && filtered.length === 0 && (
         <div className="mt-8 rounded-[22px] border-2 border-dashed border-[var(--border-strong)] bg-[var(--surface)]/60 p-8 text-center">
           <p className="font-display text-lg font-extrabold">
             Nothing on yet{category ? ` in ${category}` : ""}
@@ -3573,41 +3659,25 @@ function EventsHome({ onOpen, onOpenCampaign, onOpenContest, onGoTab }: { onOpen
           </p>
           <p className="mt-1 text-sm text-[var(--dim)]">
             Promoters add shows with the “Sell tickets” button above — paid
-            tickets, or a prepaid free-entry listing — the first listing takes
+            tickets, or a free-entry listing — the first listing takes
             about a minute.
           </p>
         </div>
       )}
 
-      {events.isSuccess && list.length > 0 && (
+      {events.isSuccess && filtered.length > 0 && (
         <>
-          {paidEvents.length > 0 && (
-            <section aria-label="Paid ticket events" className="mt-8">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h3 className="font-display text-[22px] font-extrabold leading-none tracking-tight">Paid tickets</h3>
-                <span className="rounded-full bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-[var(--accent)]">Pay As You Earn</span>
-              </div>
-              <p className="mt-1.5 text-sm text-[var(--dim)]">Buy a ticket and get a QR code for the door. Promoters pay nothing upfront — ShowFund takes a small cut of sales.</p>
-              <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {paidEvents.map((event, i) => (
-                  <EventCard key={event.id} event={event} index={i} onOpen={onOpen} />
-                ))}
-              </div>
-            </section>
-          )}
-          {freeEvents.length > 0 && (
-            <section aria-label="Free entry events" className="mt-10">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h3 className="font-display text-[22px] font-extrabold leading-none tracking-tight">Free entry</h3>
-                <span className="rounded-full bg-[var(--gold-soft)] px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-[var(--gold)]">Prepay &amp; Keep It All</span>
-              </div>
-              <p className="mt-1.5 text-sm text-[var(--dim)]">Weddings, parties, services and open days — no tickets to buy, just turn up. The organiser prepaid to list, so entry is free.</p>
-              <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {freeEvents.map((event, i) => (
-                  <EventCard key={event.id} event={event} index={i} onOpen={onOpen} />
-                ))}
-              </div>
-            </section>
+          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {shown.map((event, i) => (
+              <EventCard key={event.id} event={event} index={i} onOpen={onOpen} />
+            ))}
+          </div>
+          {filtered.length > visible && (
+            <div className="mt-8 text-center">
+              <button type="button" onClick={() => setVisible((v) => v + 9)} className="btn-ink rounded-full px-6 py-3 font-display text-base font-bold">
+                Show more events ({filtered.length - visible} more)
+              </button>
+            </div>
           )}
         </>
       )}
@@ -3835,9 +3905,8 @@ function EventDetail({
               </h2>
               <div className="card-elev mt-3 rounded-2xl p-5">
                 <p className="leading-relaxed">
-                  This is a free-entry event — {event.promoterName} listed it
-                  the Prepay &amp; Keep It All way, so no tickets are sold for
-                  it here. There's nothing to buy and no QR code: just turn up
+                  This is a free-entry event — no tickets are sold for it
+                  here. There's nothing to buy and no QR code: just turn up
                   at {event.venue}, {event.city} on{" "}
                   {formatEventDate(event.eventDate, event.eventTime)}. Any
                   arrangements on the day are handled by the organiser at the
@@ -3873,7 +3942,7 @@ function EventDetail({
           </div>
           <p className="mt-4 text-sm text-[var(--dim)]">
             {event.ticketsSold} ticket{event.ticketsSold === 1 ? "" : "s"} sold
-            so far · {money(event.grossPence)} taken by {event.promoterName}.
+            so far.
           </p>
           </>
           )}
@@ -3926,8 +3995,8 @@ function EventDetail({
               No tickets for this one
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">
-              {event.promoterName} listed this event as free entry and prepaid
-              the listing fee, so there's no checkout and no QR ticket. Put
+              {event.promoterName} listed this event as free entry, so there's
+              no checkout and no QR ticket. Put
               the date in your diary and head to the venue — any entry details
               are sorted out there.
             </p>
@@ -4199,15 +4268,14 @@ function BoughtScreen({
 function CampaignsHome({ onOpen }: { onOpen: (id: number) => void }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
+  const [visible, setVisible] = useState(9);
   const campaigns = useQuery({
     queryKey: ["campaigns", { query, category }],
     queryFn: () => api.listCampaigns({ query, category }),
   });
+  useEffect(() => { setVisible(9); }, [query, category]);
   const list = campaigns.data?.campaigns ?? [];
-  // The two ways to list, shown as two sections: Share the Raise
-  // (Pay As You Earn) and Prepaid in Full (Prepay & Keep It All).
-  const shareList = list.filter((c) => c.feeModel !== "prepaid");
-  const prepaidList = list.filter((c) => c.feeModel === "prepaid");
+  const shown = list.slice(0, visible);
 
   return (
     <div>
@@ -4290,33 +4358,17 @@ function CampaignsHome({ onOpen }: { onOpen: (id: number) => void }) {
 
       {campaigns.isSuccess && list.length > 0 && (
         <>
-          {shareList.length > 0 && (
-            <section aria-label="Share the Raise fundraisers" className="mt-8">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h3 className="font-display text-[22px] font-extrabold leading-none tracking-tight">Share the Raise</h3>
-                <span className="rounded-full bg-[var(--gold-soft)] px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-[var(--gold)]">Pay As You Earn</span>
-              </div>
-              <p className="mt-1.5 text-sm text-[var(--dim)]">Started for free — ShowFund takes {FUNDRAISER_CUT_PCT}% of donations as they come in, and the organiser receives the rest.</p>
-              <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {shareList.map((campaign) => (
-                  <CampaignCard key={campaign.id} campaign={campaign} onOpen={onOpen} />
-                ))}
-              </div>
-            </section>
-          )}
-          {prepaidList.length > 0 && (
-            <section aria-label="Prepaid in Full fundraisers" className="mt-10">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h3 className="font-display text-[22px] font-extrabold leading-none tracking-tight">Prepaid in Full</h3>
-                <span className="rounded-full bg-[var(--green-soft)] px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-[var(--green)]">Prepay &amp; Keep It All</span>
-              </div>
-              <p className="mt-1.5 text-sm text-[var(--dim)]">The organiser prepaid the listing fee, so every penny donated goes to the cause — no percentage is taken.</p>
-              <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {prepaidList.map((campaign) => (
-                  <CampaignCard key={campaign.id} campaign={campaign} onOpen={onOpen} />
-                ))}
-              </div>
-            </section>
+          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {shown.map((campaign) => (
+              <CampaignCard key={campaign.id} campaign={campaign} onOpen={onOpen} />
+            ))}
+          </div>
+          {list.length > visible && (
+            <div className="mt-8 text-center">
+              <button type="button" onClick={() => setVisible((v) => v + 9)} className="btn-ink rounded-full px-6 py-3 font-display text-base font-bold">
+                Show more fundraisers ({list.length - visible} more)
+              </button>
+            </div>
           )}
         </>
       )}
@@ -4361,10 +4413,7 @@ function CampaignCard({
           <p className="mt-1.5 line-clamp-2 text-sm text-[var(--dim)]">
             {campaign.causeLine}
           </p>
-          <p className="mt-2.5">
-            <CampaignPlanBadge campaign={campaign} />
-          </p>
-          <div className="mt-4">
+           <div className="mt-4">
             <ProgressBar
               raisedPence={campaign.raisedPence}
               goalPence={campaign.goalPence}
@@ -4470,13 +4519,8 @@ function CampaignDetail({
           <p className="mt-1 text-sm text-[var(--dim)]">
             Raising for {data.beneficiary}
           </p>
-          <p className="mt-3 flex flex-wrap items-center gap-2">
-            <CampaignPlanBadge campaign={data} />
-            <span className="text-[13px] text-[var(--dim)]">
-              {data.feeModel === "prepaid"
-                ? "The organiser prepaid the listing fee, so every penny donated goes to the cause."
-                : `ShowFund takes ${FUNDRAISER_CUT_PCT}% of donations as they come in; the organiser receives the rest.`}
-            </span>
+          <p className="mt-3 text-sm text-[var(--dim)]">
+            Every donation goes to the cause it supports.
           </p>
           <div className="mt-4 max-w-xl">
             <ProgressBar raisedPence={data.raisedPence} goalPence={data.goalPence} />
@@ -5882,17 +5926,22 @@ function EligibilityGuide() {
 function VotingHome({ onOpen, onStartVote }: { onOpen: (id: number) => void; onStartVote: () => void }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
+  const [visible, setVisible] = useState(9);
   const contests = useQuery({
     queryKey: ["contests", { query, category }],
     queryFn: () => api.listContests({ query, category }),
     refetchInterval: 15_000,
   });
+  useEffect(() => { setVisible(9); }, [query, category]);
   const list = contests.data?.contests ?? [];
   const openCount = list.filter((c) => c.status === "open").length;
-  // The two ways to list, shown as two sections: Paid vote contests
-  // (Pay As You Earn) and Free vote contests (Prepay & Keep It All).
-  const paidList = list.filter((c) => c.voteType === "paid");
-  const freeList = list.filter((c) => c.voteType !== "paid");
+  // One list, open contests first — visitors only need to know whether
+  // a contest is open and whether voting costs them anything (the
+  // "Free vote" / "Paid vote · £X per vote" badge on each card). How the
+  // organiser paid for the listing is not shown here.
+  const statusRank = (c: { status: string }) => (c.status === "open" ? 0 : c.status === "scheduled" ? 1 : 2);
+  const sorted = [...list].sort((a, b) => statusRank(a) - statusRank(b));
+  const shown = sorted.slice(0, visible);
 
   return (
     <div>
@@ -5955,39 +6004,23 @@ function VotingHome({ onOpen, onStartVote }: { onOpen: (id: number) => void; onS
       {contests.isSuccess && list.length === 0 && (
         <div className="mt-8 rounded-[22px] border-2 border-dashed border-[var(--border-strong)] bg-[var(--surface)]/60 p-8 text-center">
           <p className="font-display text-lg font-extrabold">No contests yet{category ? ` in ${category}` : ""}{query ? ` matching “${query}”` : ""}</p>
-          <p className="mt-1 text-sm text-[var(--dim)]">Organisers start one with the “Start a voting contest” button — pick free or paid votes, list the contestants, set the rules and the times.</p>
+          <p className="mt-1 text-sm text-[var(--dim)]">Organisers start one with the “Start a voting contest” button — list the contestants, set the rules and the times, and choose whether voters pay per vote or vote free.</p>
         </div>
       )}
 
       {contests.isSuccess && list.length > 0 && (
         <>
-          {paidList.length > 0 && (
-            <section aria-label="Paid vote contests" className="mt-8">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h3 className="font-display text-[22px] font-extrabold leading-none tracking-tight">Paid vote contests</h3>
-                <span className="rounded-full bg-[var(--gold-soft)] px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-[var(--gold)]">Pay As You Earn</span>
-              </div>
-              <p className="mt-1.5 text-sm text-[var(--dim)]">No upfront fee for the organiser — voters pay per vote, and ShowFund takes {PAID_VOTE_COMMISSION_PCT}% of the vote payments.</p>
-              <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {paidList.map((contest) => (
-                  <ContestCard key={contest.id} contest={contest} onOpen={onOpen} />
-                ))}
-              </div>
-            </section>
-          )}
-          {freeList.length > 0 && (
-            <section aria-label="Free vote contests" className="mt-10">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h3 className="font-display text-[22px] font-extrabold leading-none tracking-tight">Free vote contests</h3>
-                <span className="rounded-full bg-[var(--green-soft)] px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-[var(--green)]">Prepay &amp; Keep It All</span>
-              </div>
-              <p className="mt-1.5 text-sm text-[var(--dim)]">Voting costs voters nothing — the organiser prepaid the contest fee. One vote per person, counted by email.</p>
-              <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {freeList.map((contest) => (
-                  <ContestCard key={contest.id} contest={contest} onOpen={onOpen} />
-                ))}
-              </div>
-            </section>
+          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {shown.map((contest) => (
+              <ContestCard key={contest.id} contest={contest} onOpen={onOpen} />
+            ))}
+          </div>
+          {sorted.length > visible && (
+            <div className="mt-8 text-center">
+              <button type="button" onClick={() => setVisible((v) => v + 9)} className="btn-ink rounded-full px-6 py-3 font-display text-base font-bold">
+                Show more contests ({sorted.length - visible} more)
+              </button>
+            </div>
           )}
         </>
       )}
@@ -6219,7 +6252,7 @@ function ContestDetail({ id, onBack }: { id: number; onBack: () => void }) {
                       <input {...FIELDS.castVote.quantity} aria-label="Number of votes to buy" inputMode="numeric" className={`${inputCls} text-center font-display text-lg font-extrabold`} value={quantity} onChange={(e) => { const n = Math.round(Number(e.target.value)); setQuantity(Number.isFinite(n) ? Math.min(100, Math.max(1, n)) : 1); }} />
                       <button type="button" aria-label="One more vote" className="chip-btn flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] text-lg font-bold" onClick={() => setQuantity((q) => Math.min(100, q + 1))}>+</button>
                     </span>
-                    <span className="text-xs font-normal text-[var(--dim)]">{quantity} vote{quantity === 1 ? "" : "s"} × {money(contest.votePricePence)} = <strong className="text-[var(--text)]">{money(quantity * contest.votePricePence)}</strong>. ShowFund takes {PAID_VOTE_COMMISSION_PCT}% of vote payments; the organiser keeps the rest.</span>
+                    <span className="text-xs font-normal text-[var(--dim)]">{quantity} vote{quantity === 1 ? "" : "s"} × {money(contest.votePricePence)} = <strong className="text-[var(--text)]">{money(quantity * contest.votePricePence)}</strong>.</span>
                   </label>
                   <div>
                     <p className="text-sm font-medium">Pay for your votes by card</p>
@@ -6359,7 +6392,7 @@ function CreateContestForm({
       <h1 className="font-display text-4xl font-extrabold tracking-tight">Start a voting contest</h1>
       <p className="mt-1 text-[var(--dim)]">
         List your contestants, publish the rules, decide who is allowed to vote, and set the times — voting opens and
-        closes automatically, and the counters run live on the contest page and the home page leaderboards.
+        closes automatically, and the counters run live on the contest page and the Leaderboards page.
       </p>
       {canDo(account, "organiser") ? (
         <p role="status" className="mt-3 rounded-2xl bg-[var(--green-soft)] px-4 py-3 text-sm font-medium text-[var(--green)]">Listing as <strong>{account.displayName}</strong> — this contest will be tied to your account and appear under My voting contests in your dashboard, with its live results and earnings.</p>
