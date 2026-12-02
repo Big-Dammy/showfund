@@ -102,11 +102,112 @@ type Route =
   | { name: "event"; id: number }
   | { name: "campaign"; id: number }
   | { name: "contest"; id: number }
-  | { name: "createEvent" }
+  | { name: "createEvent"; mode?: "ticketed" | "publicity" }
   | { name: "createCampaign" }
   | { name: "createContest" }
   | { name: "bought"; orderId: number; tickets: TicketItem[] }
   | { name: "receipt"; result: DonationResult };
+
+// ---- Client-side routing: one URL per page ----
+// The app is a single-page app, so every "page" used to share the same
+// URL — nothing could be bookmarked, shared or opened directly. Each
+// tab/route now has a clean path, kept in step with the address bar via
+// the History API (pushState on navigation, popstate for Back/Forward).
+// The server already serves the app shell for any unknown path (the SPA
+// fallback in server/src/index.ts), so a deep link loads the app and the
+// client restores the right page from the URL on load.
+const TAB_PATHS: Record<Tab, string> = {
+  home: "/",
+  events: "/events",
+  fundraisers: "/fundraisers",
+  voting: "/voting",
+  leaderboards: "/leaderboards",
+  tickets: "/my-tickets",
+  door: "/door-check-in",
+  dashboard: "/dashboard",
+  tools: "/planner-tools",
+  account: "/account",
+  faq: "/help",
+  terms: "/terms",
+};
+
+function pathFor(tab: Tab, route: Route, category: string, dashboardSection: "events" | "fundraisers" | "voting"): string {
+  switch (route.name) {
+    case "event": return `/events/${route.id}`;
+    case "campaign": return `/fundraisers/${route.id}`;
+    case "contest": return `/voting/${route.id}`;
+    case "createEvent": return route.mode === "publicity" ? "/list-free-entry" : "/sell-tickets";
+    case "createCampaign": return "/start-fundraiser";
+    case "createContest": return "/start-voting";
+    case "bought": return `/my-tickets/bought/${route.orderId}`;
+    case "receipt": return `/fundraisers/receipt/${route.result.donation.receiptCode}`;
+    case "home": {
+      const base = TAB_PATHS[tab];
+      if (tab === "events" && category) return `${base}?category=${encodeURIComponent(category)}`;
+      if (tab === "dashboard" && dashboardSection !== "events") return `${base}?section=${dashboardSection}`;
+      return base;
+    }
+  }
+}
+
+type ParsedPath = { tab: Tab; route: Route; category: string; dashboardSection?: "events" | "fundraisers" | "voting" };
+function parsePath(): ParsedPath {
+  const home: ParsedPath = { tab: "home", route: { name: "home" }, category: "" };
+  if (typeof window === "undefined") return home;
+  const parts = window.location.pathname.split("/").filter(Boolean);
+  const params = new URLSearchParams(window.location.search);
+  const num = (s: string | undefined) => {
+    const n = Number(s);
+    return Number.isInteger(n) && n > 0 ? n : null;
+  };
+  if (parts.length === 0) return home;
+  const [first, second] = parts;
+  // Create flows have their own URLs, so a footer or shared link opens
+  // the flow itself — not a list page. /events/new, /fundraisers/new and
+  // /voting/new still work as aliases and are canonicalised to these.
+  if (first === "sell-tickets") return { tab: "events", route: { name: "createEvent", mode: "ticketed" }, category: "" };
+  if (first === "list-free-entry") return { tab: "events", route: { name: "createEvent", mode: "publicity" }, category: "" };
+  if (first === "start-fundraiser") return { tab: "fundraisers", route: { name: "createCampaign" }, category: "" };
+  if (first === "start-voting") return { tab: "voting", route: { name: "createContest" }, category: "" };
+  if (first === "events") {
+    if (second === "new") return { tab: "events", route: { name: "createEvent", mode: "ticketed" }, category: "" };
+    const id = num(second);
+    if (id !== null) return { tab: "events", route: { name: "event", id }, category: "" };
+    return { tab: "events", route: { name: "home" }, category: params.get("category") ?? "" };
+  }
+  if (first === "fundraisers") {
+    if (second === "new") return { tab: "fundraisers", route: { name: "createCampaign" }, category: "" };
+    // A receipt's data lives only in memory — a reload (or Forward) to a
+    // receipt URL lands on the fundraisers list instead of a blank receipt.
+    if (second === "receipt") return { tab: "fundraisers", route: { name: "home" }, category: "" };
+    const id = num(second);
+    if (id !== null) return { tab: "fundraisers", route: { name: "campaign", id }, category: "" };
+    return { tab: "fundraisers", route: { name: "home" }, category: "" };
+  }
+  if (first === "voting") {
+    if (second === "new") return { tab: "voting", route: { name: "createContest" }, category: "" };
+    const id = num(second);
+    if (id !== null) return { tab: "voting", route: { name: "contest", id }, category: "" };
+    return { tab: "voting", route: { name: "home" }, category: "" };
+  }
+  if (first === "my-tickets") {
+    // Bought tickets live only in memory — a reload (or Forward) to a
+    // bought URL lands on My tickets instead of an empty confirmation.
+    return { tab: "tickets", route: { name: "home" }, category: "" };
+  }
+  if (parts.length === 1) {
+    const byPath = (Object.keys(TAB_PATHS) as Tab[]).find((t) => TAB_PATHS[t] === `/${first}`);
+    if (byPath) {
+      // The dashboard's three sub-sections (My events / My fundraisers /
+      // My voting) are separate views, so they get their own URL too:
+      // /dashboard, /dashboard?section=fundraisers, /dashboard?section=voting.
+      const sectionParam = params.get("section");
+      const dashboardSection = byPath === "dashboard" && (sectionParam === "fundraisers" || sectionParam === "voting") ? sectionParam : undefined;
+      return { tab: byPath, route: { name: "home" }, category: "", dashboardSection };
+    }
+  }
+  return home; // Unknown path — land on Home; the sync effect fixes the URL to /.
+}
 
 const HELP_FAQS: { q: string; a: string }[] = [
   {
@@ -174,22 +275,32 @@ const SECTIONS: { tab: Tab; label: string; detail: string }[] = [
 ];
 
 export function App() {
-  const [tab, setTab] = useState<Tab>("home");
+  // Start on the page the URL names (deep link, refresh, shared link),
+  // not always on Home.
+  const [initialPage] = useState<ParsedPath>(parsePath);
+  const [tab, setTab] = useState<Tab>(initialPage.tab);
   // Category chosen from the home page chips — carried into the Events page.
-  const [eventCategory, setEventCategory] = useState("");
-  const [route, setRoute] = useState<Route>({ name: "home" });
+  const [eventCategory, setEventCategory] = useState(initialPage.category);
+  const [route, setRoute] = useState<Route>(initialPage.route);
+  // Dashboard sub-section (My events / My fundraisers / My voting) —
+  // lifted here so it has its own URL (?section=) and survives remounts.
+  const [dashboardSection, setDashboardSection] = useState<"events" | "fundraisers" | "voting">(initialPage.dashboardSection ?? "events");
   const [sectionsOpen, setSectionsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [printNode, setPrintNode] = useState<ReactNode>(null);
   const [account, setAccount] = useState<AccountItem | null>(() => loadStoredAccount());
   const updateAccount = (a: AccountItem | null) => { setAccount(a); storeAccount(a); };
-  const [pendingFlow, setPendingFlow] = useState<"createEvent" | "createCampaign" | "createContest" | null>(null);
+  type PendingFlow = "createEvent" | "createEventPublicity" | "createCampaign" | "createContest";
+  const [pendingFlow, setPendingFlow] = useState<PendingFlow | null>(null);
   // Home-page start buttons lead to accounts first: signed-in promoters /
   // organisers go straight to their listing flow; anyone else is taken to
   // open the right account first, then continues to the flow automatically.
-  const startSellTickets = () => {
-    if (canDo(account, "promoter")) { setPendingFlow(null); setRoute({ name: "createEvent" }); }
-    else { setPendingFlow("createEvent"); goTab("account"); }
+  // The free-entry link opens the same event form pre-set to a free-entry
+  // listing — and the pending flow remembers that choice through sign-in.
+  const startSellTickets = (mode: "ticketed" | "publicity" = "ticketed") => {
+    const flow: PendingFlow = mode === "publicity" ? "createEventPublicity" : "createEvent";
+    if (canDo(account, "promoter")) { setPendingFlow(null); setRoute({ name: "createEvent", mode }); }
+    else { setPendingFlow(flow); goTab("account"); }
   };
   const startFundraiser = () => {
     if (canDo(account, "organiser")) { setPendingFlow(null); setRoute({ name: "createCampaign" }); }
@@ -223,6 +334,55 @@ export function App() {
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [pageKey]);
+
+  // ---- Keep the address bar in step with the page ----
+  // Every navigation in the app is a change of `tab`/`route` state (all
+  // 27 call sites flow through setTab/setRoute/goTab), so one effect here
+  // keeps the URL right everywhere — Sections panel, header, masthead
+  // chips, search results, footer, "See all", card clicks, create-flow
+  // redirects and back buttons — with no per-call-site changes. A new
+  // page pushes a history entry, so Back/Forward work; only a filter
+  // change (same path, new ?category=) replaces, so Back doesn't step
+  // through every category chip tap. The first run fixes the bar without
+  // adding an entry (deep link, or an unknown path that parsePath sent
+  // home). popstate sets the flag below so restoring a page from the URL
+  // doesn't push the same URL back on top of it.
+  const skipUrlSyncRef = useRef(false);
+  const lastUrlRef = useRef<string | null>(null);
+  useEffect(() => {
+    const target = pathFor(tab, route, eventCategory, dashboardSection);
+    const current = window.location.pathname + window.location.search;
+    if (skipUrlSyncRef.current) {
+      skipUrlSyncRef.current = false;
+      lastUrlRef.current = current;
+      return;
+    }
+    if (target === current) {
+      lastUrlRef.current = target;
+      return;
+    }
+    if (lastUrlRef.current === null || target.split("?")[0] === window.location.pathname) {
+      window.history.replaceState(null, "", target);
+    } else {
+      window.history.pushState(null, "", target);
+    }
+    lastUrlRef.current = target;
+  }, [tab, route, eventCategory, dashboardSection]);
+
+  // Browser Back/Forward: restore the page from the URL.
+  useEffect(() => {
+    const onPopState = () => {
+      skipUrlSyncRef.current = true;
+      const p = parsePath();
+      setEventCategory(p.category);
+      setDashboardSection(p.dashboardSection ?? "events");
+      setTab(p.tab);
+      setRoute(p.route);
+      setSectionsOpen(false);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
   // Top progress bar, driven by real data loading: it counts only queries
   // that have never returned data yet (status "pending"). Background
   // refetches — the 15-second leaderboard/dashboard polls, refetch-on-
@@ -319,7 +479,7 @@ export function App() {
             </button>
             <button
               type="button"
-              onClick={startSellTickets}
+              onClick={() => startSellTickets()}
               className="btn-accent rounded-full px-4 py-2 text-sm font-bold"
               aria-label={canDo(account, "promoter") ? "Sell tickets — list a show from your account" : "Sell tickets — set up your account first"}
             >
@@ -495,6 +655,8 @@ export function App() {
         {route.name === "createEvent" && (
           <CreateEventForm
             account={account}
+            initialListingType={route.mode === "publicity" ? "publicity" : "ticketed"}
+            onListingTypeChange={(t) => setRoute({ name: "createEvent", mode: t === "publicity" ? "publicity" : "ticketed" })}
             onNeedAccount={() => goTab("account")}
             onDone={(id) => setRoute({ name: "event", id })}
             onCancel={() => setRoute({ name: "home" })}
@@ -550,7 +712,7 @@ export function App() {
         {route.name === "home" && tab === "tickets" && <MyTickets />}
         {route.name === "home" && tab === "door" && <DoorCheckIn />}
         {route.name === "home" && tab === "dashboard" && (
-          <PromoterDashboard account={account} onAccountChange={updateAccount} onNeedAccount={() => goTab("account")} onOpen={(id) => setRoute({ name: "event", id })} onOpenContest={(id) => setRoute({ name: "contest", id })} onStartVote={startVote} />
+          <PromoterDashboard account={account} section={dashboardSection} onSectionChange={setDashboardSection} onAccountChange={updateAccount} onNeedAccount={() => goTab("account")} onOpen={(id) => setRoute({ name: "event", id })} onOpenContest={(id) => setRoute({ name: "contest", id })} onStartVote={startVote} />
         )}
         {route.name === "home" && tab === "faq" && (
           <FaqSection onGoTab={goTab} onSellTickets={startSellTickets} onStartFundraiser={startFundraiser} />
@@ -560,7 +722,7 @@ export function App() {
         )}
         {route.name === "home" && tab === "tools" && <PlannerTools />}
         {route.name === "home" && tab === "account" && (
-          <AccountHome account={account} pendingFlow={pendingFlow} onAccountChange={updateAccount} onGoDashboard={() => goTab("dashboard")} onFlowReady={(flow) => { setPendingFlow(null); if (flow === "createEvent") setRoute({ name: "createEvent" }); else if (flow === "createContest") setRoute({ name: "createContest" }); else setRoute({ name: "createCampaign" }); }} onStartFlow={(flow) => { if (flow === "createEvent") startSellTickets(); else if (flow === "createContest") startVote(); else startFundraiser(); }} />
+          <AccountHome account={account} pendingFlow={pendingFlow} onAccountChange={updateAccount} onGoDashboard={() => goTab("dashboard")} onFlowReady={(flow) => { setPendingFlow(null); if (flow === "createEvent") setRoute({ name: "createEvent", mode: "ticketed" }); else if (flow === "createEventPublicity") setRoute({ name: "createEvent", mode: "publicity" }); else if (flow === "createContest") setRoute({ name: "createContest" }); else setRoute({ name: "createCampaign" }); }} onStartFlow={(flow) => { if (flow === "createEvent" || flow === "createEventPublicity") startSellTickets(flow === "createEventPublicity" ? "publicity" : "ticketed"); else if (flow === "createContest") startVote(); else startFundraiser(); }} />
         )}
         </div>
       </main>
@@ -597,8 +759,8 @@ export function App() {
           <nav aria-label="Start selling or raising">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--on-ink-dim)]">Get started</p>
             <ul className="mt-3 grid gap-2 text-sm font-medium">
-              <li><button type="button" className="hover:text-[var(--gold-bright)]" onClick={startSellTickets}>Sell tickets to a show</button></li>
-              <li><button type="button" className="hover:text-[var(--gold-bright)]" onClick={startSellTickets}>List a free-entry event</button></li>
+              <li><button type="button" className="hover:text-[var(--gold-bright)]" onClick={() => startSellTickets()}>Sell tickets to a show</button></li>
+              <li><button type="button" className="hover:text-[var(--gold-bright)]" onClick={() => startSellTickets("publicity")}>List a free-entry event</button></li>
               <li><button type="button" className="hover:text-[var(--gold-bright)]" onClick={startFundraiser}>Start a fundraiser</button></li>
               <li><button type="button" className="hover:text-[var(--gold-bright)]" onClick={startVote}>Start a voting contest</button></li>
               <li><button type="button" className="hover:text-[var(--gold-bright)]" onClick={() => goTab("dashboard")}>My dashboard</button></li>
@@ -2762,8 +2924,8 @@ function MotionTicker() {
   );
 }
 
-function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onFlowReady, onStartFlow }: { account: AccountItem | null; pendingFlow: "createEvent" | "createCampaign" | "createContest" | null; onAccountChange: (a: AccountItem | null) => void; onGoDashboard: () => void; onFlowReady: (flow: "createEvent" | "createCampaign" | "createContest") => void; onStartFlow: (flow: "createEvent" | "createCampaign" | "createContest") => void }) {
-  const wantedRole = pendingFlow === "createCampaign" || pendingFlow === "createContest" ? "organiser" as const : pendingFlow === "createEvent" ? "promoter" as const : null;
+function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onFlowReady, onStartFlow }: { account: AccountItem | null; pendingFlow: "createEvent" | "createEventPublicity" | "createCampaign" | "createContest" | null; onAccountChange: (a: AccountItem | null) => void; onGoDashboard: () => void; onFlowReady: (flow: "createEvent" | "createEventPublicity" | "createCampaign" | "createContest") => void; onStartFlow: (flow: "createEvent" | "createEventPublicity" | "createCampaign" | "createContest") => void }) {
+  const wantedRole = pendingFlow === "createCampaign" || pendingFlow === "createContest" ? "organiser" as const : pendingFlow === "createEvent" || pendingFlow === "createEventPublicity" ? "promoter" as const : null;
   const [mode, setMode] = useState<"login" | "register">("register");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
@@ -2782,7 +2944,7 @@ function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onF
   };
   const afterAuth = (a: AccountItem) => {
     onAccountChange(a); setError("");
-    if (pendingFlow && canDo(a, pendingFlow === "createEvent" ? "promoter" : "organiser")) {
+    if (pendingFlow && canDo(a, (pendingFlow === "createEvent" || pendingFlow === "createEventPublicity") ? "promoter" : "organiser")) {
       onFlowReady(pendingFlow);
     }
   };
@@ -2833,7 +2995,7 @@ function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onF
     },
     onSuccess: (d) => {
       onAccountChange(d.account); setRolesSaved(true); setError("");
-      if (pendingFlow && canDo(d.account, pendingFlow === "createEvent" ? "promoter" : "organiser")) onFlowReady(pendingFlow);
+      if (pendingFlow && canDo(d.account, (pendingFlow === "createEvent" || pendingFlow === "createEventPublicity") ? "promoter" : "organiser")) onFlowReady(pendingFlow);
     },
     onError: (e) => setError(e.message),
   });
@@ -2852,7 +3014,7 @@ function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onF
             </p>
           )}
           {missingWanted && (
-            <p role="alert" className="mt-4 rounded-2xl bg-white/10 p-3.5 text-sm leading-relaxed">Almost there — {pendingFlow === "createEvent" ? "selling tickets" : pendingFlow === "createContest" ? "running voting contests (the organiser side)" : "raising funds"} isn't switched on for your account yet. Switch it on in <strong>Settings</strong> below (same account, no registering again) and you'll go straight to it.</p>
+            <p role="alert" className="mt-4 rounded-2xl bg-white/10 p-3.5 text-sm leading-relaxed">Almost there — {pendingFlow === "createEvent" ? "selling tickets" : pendingFlow === "createEventPublicity" ? "listing a free-entry event" : pendingFlow === "createContest" ? "running voting contests (the organiser side)" : "raising funds"} isn't switched on for your account yet. Switch it on in <strong>Settings</strong> below (same account, no registering again) and you'll go straight to it.</p>
           )}
           <div className="mt-5 flex flex-wrap gap-2">
             {canDo(account, "promoter") && (
@@ -2920,7 +3082,9 @@ function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onF
         <p role="status" className="mt-3 rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent-soft)] p-4 text-sm font-medium">
           {pendingFlow === "createEvent"
             ? "One step first: set up your account with “Sell tickets” switched on and you'll go straight to listing your show."
-            : pendingFlow === "createContest"
+            : pendingFlow === "createEventPublicity"
+              ? "One step first: set up your account with “Sell tickets” switched on and you'll go straight to listing your free-entry event."
+              : pendingFlow === "createContest"
               ? "One step first: set up your account with the organiser side (“Raise funds”) switched on and you'll go straight to your voting contest form."
               : "One step first: set up your account with “Raise funds” switched on and you'll go straight to your fundraiser form."}
         </p>
@@ -5292,11 +5456,15 @@ function LocationPicker({
 
 function CreateEventForm({
   account,
+  initialListingType = "ticketed",
+  onListingTypeChange,
   onNeedAccount,
   onDone,
   onCancel,
 }: {
   account: AccountItem | null;
+  initialListingType?: "ticketed" | "publicity";
+  onListingTypeChange?: (t: "ticketed" | "publicity") => void;
   onNeedAccount: () => void;
   onDone: (id: number) => void;
   onCancel: () => void;
@@ -5317,7 +5485,17 @@ function CreateEventForm({
     { name: "VIP", price: "60", quantity: "40" },
   ]);
   const [pinned, setPinned] = useState<PlaceItem | null>(null);
-  const [listingType, setListingType] = useState<"ticketed" | "publicity">("ticketed");
+  const [listingType, setListingType] = useState<"ticketed" | "publicity">(initialListingType);
+  // Opening /list-free-entry (or switching to it while the form is open)
+  // pre-selects the free-entry side; the rest of the form is untouched.
+  useEffect(() => { setListingType(initialListingType); }, [initialListingType]);
+  // The Paid/Free toggle inside the form also moves the URL
+  // (/sell-tickets ↔ /list-free-entry) so the address bar never lies
+  // about which listing the form is making.
+  const pickListingType = (t: "ticketed" | "publicity") => {
+    setListingType(t);
+    onListingTypeChange?.(t);
+  };
   const [feePence, setFeePence] = useState<number>(3500);
   const [feeCardPayment, setFeeCardPayment] = useState<CardPaymentState>(emptyCardPayment());
   const [feeCardSubmitted, setFeeCardSubmitted] = useState(false);
@@ -5437,7 +5615,7 @@ function CreateEventForm({
         <button
           type="button"
           aria-pressed={listingType === "ticketed"}
-          onClick={() => setListingType("ticketed")}
+          onClick={() => pickListingType("ticketed")}
           className={`rounded-2xl border-2 p-4 text-left transition ${
             listingType === "ticketed"
               ? "border-[var(--accent)] bg-[var(--accent-soft)]"
@@ -5453,7 +5631,7 @@ function CreateEventForm({
         <button
           type="button"
           aria-pressed={listingType === "publicity"}
-          onClick={() => setListingType("publicity")}
+          onClick={() => pickListingType("publicity")}
           className={`rounded-2xl border-2 p-4 text-left transition ${
             listingType === "publicity"
               ? "border-[var(--gold)] bg-[var(--gold-soft)]"
@@ -7830,8 +8008,8 @@ function EventsDashboardView({ account, onNeedAccount, onOpen }: { account: Acco
 
 // ---------- unified dashboard: one account, two sections ----------
 
-function PromoterDashboard({ account, onAccountChange, onNeedAccount, onOpen, onOpenContest, onStartVote }: { account: AccountItem | null; onAccountChange: (a: AccountItem | null) => void; onNeedAccount: () => void; onOpen: (id: number) => void; onOpenContest: (id: number) => void; onStartVote: () => void }) {
-  const [section, setSection] = useState<"events" | "fundraisers" | "voting">("events");
+function PromoterDashboard({ account, section, onSectionChange, onAccountChange, onNeedAccount, onOpen, onOpenContest, onStartVote }: { account: AccountItem | null; section: "events" | "fundraisers" | "voting"; onSectionChange: (s: "events" | "fundraisers" | "voting") => void; onAccountChange: (a: AccountItem | null) => void; onNeedAccount: () => void; onOpen: (id: number) => void; onOpenContest: (id: number) => void; onStartVote: () => void }) {
+  const setSection = onSectionChange;
   const [notice, setNotice] = useState("");
   const addRole = useMutation({
     mutationFn: async (role: "promoter" | "organiser") => {
