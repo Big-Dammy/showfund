@@ -1,6 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Html5Qrcode } from "html5-qrcode";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsFetching, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "./standalone-ui";
 import { FIELDS } from "./fields.generated";
 import { api, type ApiResponse } from "./api";
@@ -202,6 +202,40 @@ export function App() {
     setSectionsOpen(false);
   };
 
+  // ---- Page navigation: scroll to top + loading bar + enter transition ----
+  // The app is a single-page app: every "page" (tab, event/fundraiser/
+  // contest detail, create form, bought/receipt screens) is a change of
+  // `tab`/`route` state, and before this change the window simply stayed
+  // wherever it was scrolled to while the new content popped in with no
+  // feedback — clicking a card at the bottom of the home page could open
+  // a detail page the visitor never saw. A page is identified by this
+  // key; everything below keys off it.
+  const pageKey = `${tab}:${route.name}:${"id" in route ? route.id : ""}${"orderId" in route ? route.orderId : ""}`;
+  // Scroll to the top of the new page before it paints (layout effect,
+  // not a normal effect, so there is no flash of the new page at the old
+  // scroll position). Back navigation also lands at the top of the page
+  // it returns to: that is the predictable multi-page behaviour — the
+  // visitor asked for a different page, not to resume mid-list.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pageKey]);
+  // Top progress bar, driven by real data loading: it counts only queries
+  // that have never returned data yet (status "pending"). Background
+  // refetches — the 15-second leaderboard/dashboard polls, refetch-on-
+  // mount of already-cached lists — have status "success", so they never
+  // flash the bar. The bar only appears if a first load takes longer
+  // than 120ms, and disappears the moment the data arrives; a cached
+  // page that loads instantly gets no bar, just the page-enter fade.
+  const firstLoadFetching = useIsFetching({
+    predicate: (q) => q.state.status === "pending",
+  });
+  const [showPageBar, setShowPageBar] = useState(false);
+  useEffect(() => {
+    if (firstLoadFetching === 0) { setShowPageBar(false); return; }
+    const t = setTimeout(() => setShowPageBar(true), 120);
+    return () => clearTimeout(t);
+  }, [firstLoadFetching]);
+
   // Side panel: close on Escape and keep the page from scrolling behind it.
   useEffect(() => {
     if (!sectionsOpen) return;
@@ -235,6 +269,12 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      {/* Top progress bar while a new page's data is actually loading. */}
+      {showPageBar && (
+        <div className="page-progress" role="progressbar" aria-label="Loading page">
+          <span className="page-progress-bar" />
+        </div>
+      )}
       <SafeAreaTopScrim backgroundColor="var(--bg)" />
 
       {/* Top bar: wordmark + the two ways to start collecting money */}
@@ -421,6 +461,10 @@ export function App() {
       )}
 
       <main className="mx-auto max-w-6xl px-4 pb-16">
+        {/* Keyed by page so every navigation remounts the page content
+            and replays the short page-enter transition (fade + slight
+            rise, ~260ms) instead of the new page just popping in. */}
+        <div key={pageKey} className="page-enter">
         {route.name === "event" && (
           <EventDetail
             id={route.id}
@@ -517,6 +561,7 @@ export function App() {
         {route.name === "home" && tab === "account" && (
           <AccountHome account={account} pendingFlow={pendingFlow} onAccountChange={updateAccount} onGoDashboard={() => goTab("dashboard")} onFlowReady={(flow) => { setPendingFlow(null); if (flow === "createEvent") setRoute({ name: "createEvent" }); else if (flow === "createContest") setRoute({ name: "createContest" }); else setRoute({ name: "createCampaign" }); }} onStartFlow={(flow) => { if (flow === "createEvent") startSellTickets(); else if (flow === "createContest") startVote(); else startFundraiser(); }} />
         )}
+        </div>
       </main>
 
       <footer className="mt-4 text-[var(--on-ink)]" style={{ background: "var(--grad-ink)" }}>
@@ -3337,6 +3382,10 @@ function EventsHome({ onOpen, onOpenCampaign, onOpenContest, onGoTab }: { onOpen
         onGoTab={onGoTab}
       />
 
+      {!hero && featured.isPending && (
+        <div className="mt-6 h-[340px] w-full animate-pulse rounded-[28px] bg-[var(--surface-alt)] sm:h-[440px]" aria-label="Loading featured show" aria-busy="true" />
+      )}
+
       {hero && (
         <section className="relative mt-6 overflow-hidden rounded-[28px] shadow-[var(--shadow-lift)] ring-1 ring-black/10">
           <ListingImage
@@ -3510,7 +3559,7 @@ function EventsHome({ onOpen, onOpenCampaign, onOpenContest, onGoTab }: { onOpen
         ))}
       </div>
 
-      {events.isPending && <p className="mt-8 text-[var(--dim)]">Loading events…</p>}
+      {events.isPending && <ListSkeleton />}
       {events.isError && (
         <p className="mt-8 font-medium text-[var(--accent)]">
           Events couldn't load. Pull to retry in a moment.
@@ -3729,7 +3778,7 @@ function EventDetail({
     onError: (e) => setFormError(e.message),
   });
 
-  if (eventQuery.isPending) return <p className="mt-10 text-[var(--dim)]">Loading…</p>;
+  if (eventQuery.isPending) return <PageSkeleton onBack={onBack} />;
   if (!event) {
     return (
       <div className="mt-10">
@@ -4035,6 +4084,47 @@ function EventDetail({
   );
 }
 
+// Loading skeletons for page navigation: a detail page or a list that is
+// still fetching its first data shows shaped placeholders (with the top
+// progress bar) instead of a bare "Loading…" line or an empty page that
+// then pops into view. animate-pulse is Tailwind's built-in pulse; the
+// shapes mirror the real layout (hero image, title lines, cards) so the
+// page does not jump when the content arrives.
+function PageSkeleton({ onBack }: { onBack?: () => void }) {
+  return (
+    <div className="mt-4" aria-label="Loading page" aria-busy="true">
+      {onBack && <BackButton onBack={onBack} />}
+      <div className="mt-3 h-60 w-full animate-pulse rounded-[26px] bg-[var(--surface-alt)] sm:h-80" />
+      <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_380px]">
+        <div>
+          <div className="h-7 w-3/4 animate-pulse rounded-full bg-[var(--surface-alt)]" />
+          <div className="mt-3 h-4 w-full animate-pulse rounded-full bg-[var(--surface-alt)]" />
+          <div className="mt-2 h-4 w-5/6 animate-pulse rounded-full bg-[var(--surface-alt)]" />
+          <div className="mt-2 h-4 w-2/3 animate-pulse rounded-full bg-[var(--surface-alt)]" />
+        </div>
+        <div className="h-64 animate-pulse rounded-[22px] bg-[var(--surface-alt)]" />
+      </div>
+    </div>
+  );
+}
+
+function ListSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading list" aria-busy="true">
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="overflow-hidden rounded-[22px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]">
+          <div className="h-40 w-full animate-pulse bg-[var(--surface-alt)]" />
+          <div className="p-4">
+            <div className="h-5 w-3/4 animate-pulse rounded-full bg-[var(--surface-alt)]" />
+            <div className="mt-3 h-3.5 w-1/2 animate-pulse rounded-full bg-[var(--surface-alt)]" />
+            <div className="mt-4 h-9 w-full animate-pulse rounded-full bg-[var(--surface-alt)]" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function BackButton({ onBack }: { onBack: () => void }) {
   return (
     <button
@@ -4179,9 +4269,7 @@ function CampaignsHome({ onOpen }: { onOpen: (id: number) => void }) {
         ))}
       </div>
 
-      {campaigns.isPending && (
-        <p className="mt-8 text-[var(--dim)]">Loading fundraisers…</p>
-      )}
+      {campaigns.isPending && <ListSkeleton />}
       {campaigns.isError && (
         <p className="mt-8 font-medium text-[var(--accent)]">
           Fundraisers couldn't load. Try again in a moment.
@@ -4352,7 +4440,7 @@ function CampaignDetail({
     onError: (e) => setUpdateNotice(e.message),
   });
 
-  if (campaign.isPending) return <p className="mt-10 text-[var(--dim)]">Loading…</p>;
+  if (campaign.isPending) return <PageSkeleton onBack={onBack} />;
   if (!data) {
     return (
       <div className="mt-10">
@@ -5862,7 +5950,7 @@ function VotingHome({ onOpen, onStartVote }: { onOpen: (id: number) => void; onS
         ))}
       </div>
 
-      {contests.isPending && <p className="mt-8 text-[var(--dim)]">Loading contests…</p>}
+      {contests.isPending && <ListSkeleton />}
       {contests.isError && <p className="mt-8 font-medium text-[var(--accent)]">Contests couldn't load. Try again in a moment.</p>}
       {contests.isSuccess && list.length === 0 && (
         <div className="mt-8 rounded-[22px] border-2 border-dashed border-[var(--border-strong)] bg-[var(--surface)]/60 p-8 text-center">
@@ -5997,7 +6085,7 @@ function ContestDetail({ id, onBack }: { id: number; onBack: () => void }) {
     onError: (e) => setFormError(e.message),
   });
 
-  if (contestQuery.isPending) return <div className="mx-auto mt-10 max-w-3xl"><BackButton onBack={onBack} /><p className="mt-6 text-[var(--dim)]">Loading contest…</p></div>;
+  if (contestQuery.isPending) return <PageSkeleton onBack={onBack} />;
   if (!contest) return <div className="mx-auto mt-10 max-w-3xl"><BackButton onBack={onBack} /><p className="mt-6 font-medium text-[var(--accent)]">That contest could not be found.</p></div>;
 
   const closesMs = new Date(contest.closesAt).getTime();

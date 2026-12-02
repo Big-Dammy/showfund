@@ -561,6 +561,48 @@ input[type="search"]::-webkit-search-cancel-button {
 .motion-reveal-3 { animation-delay: 0.3s; }
 .motion-reveal-4 { animation-delay: 0.44s; }
 
+@keyframes sf-page-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+/* Every navigation remounts the page content (keyed by page in App) and
+   replays this short enter transition, so moving to a new page reads as
+   moving to a new page — a fade with a slight rise, ~260ms — instead of
+   the new content just popping in. */
+.page-enter {
+  animation: sf-page-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Top progress bar shown while a new page's first data is loading (see
+   App: it only counts queries that have never returned data, and only
+   appears if the load takes longer than 120ms). Fixed to the very top of
+   the viewport, above the sticky header. The bar itself slides across
+   in a loop while it is visible — it is a real loading indicator, not a
+   fake timer: it disappears the moment the data arrives. */
+.page-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  height: 3px;
+  overflow: hidden;
+  background: transparent;
+  pointer-events: none;
+}
+.page-progress-bar {
+  display: block;
+  height: 100%;
+  width: 40%;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent), var(--gold));
+  animation: sf-pagebar 1.1s ease-in-out infinite;
+}
+@keyframes sf-pagebar {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(260%); }
+}
+
 @keyframes sf-card-in {
   from { opacity: 0; transform: translateY(18px) scale(0.985); }
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -617,6 +659,8 @@ input[type="search"]::-webkit-search-cancel-button {
   .motion-spin-slow { animation: none; }
   .sections-panel, .sections-backdrop { animation: none; }
   .help-panel { animation: none; }
+  .page-enter, .page-progress-bar { animation: none; }
+  .page-enter { opacity: 1; transform: none; }
   .motion-reveal, .motion-card-in { animation: none; opacity: 1; transform: none; }
   .motion-shine::after { animation: none; display: none; }
   .card-hover:hover { transform: none; }
