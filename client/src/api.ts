@@ -17,7 +17,7 @@ export type ActionClient<T> = {
 };
 
 async function callAction(action: string, args: unknown): Promise<unknown> {
-  const res = await fetch("./actions", {
+  const res = await fetch("/actions", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ action, args: args ?? {} }),

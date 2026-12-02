@@ -714,6 +714,7 @@ type GeoResult = {
   results?: {
     name: string;
     country?: string;
+    country_code?: string;
     latitude: number;
     longitude: number;
   }[];
@@ -849,10 +850,15 @@ type GeoPlace = { name: string; country: string; latitude: number; longitude: nu
 async function geocodeCity(city: string): Promise<GeoPlace | null> {
   try {
     const geo = (await fetchJsonWithRetry(
-      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`,
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=10&language=en&format=json`,
       "geocoding",
     )) as GeoResult;
-    const place = geo.results?.[0];
+    // Prefer a United Kingdom match — "Newcastle" on its own must mean
+    // Newcastle upon Tyne, not Newcastle, Australia (the top result by
+    // population otherwise wins).
+    const place =
+      geo.results?.find((r) => r.country_code === "GB" || r.country === "United Kingdom") ??
+      geo.results?.[0];
     if (place) {
       return { name: place.name, country: place.country ?? "", latitude: place.latitude, longitude: place.longitude };
     }
@@ -861,9 +867,10 @@ async function geocodeCity(city: string): Promise<GeoPlace | null> {
   }
   try {
     const places = (await nominatimFetch(
-      `search?format=json&limit=1&q=${encodeURIComponent(city)}`,
+      `search?format=json&limit=5&q=${encodeURIComponent(city)}`,
     )) as NominatimPlace[];
-    const p = places?.[0];
+    const p =
+      places?.find((x) => x.address?.country_code === "gb") ?? places?.[0];
     if (p?.lat && p?.lon) {
       const lat = Number(p.lat);
       const lng = Number(p.lon);
@@ -1088,6 +1095,7 @@ type NominatimAddress = {
   county?: string;
   postcode?: string;
   country?: string;
+  country_code?: string;
 };
 
 type NominatimPlace = {
