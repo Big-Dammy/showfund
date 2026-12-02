@@ -496,6 +496,20 @@ export const FIELDS = {
       "required": true
     }
   },
+  "requestVoteCode": {
+    "contestId": {
+      "max": 9007199254740991,
+      "type": "number",
+      "required": true
+    },
+    "voterEmail": {
+      "maxLength": 120,
+      "required": true
+    },
+    "accessCode": {
+      "maxLength": 40
+    }
+  },
   "castVote": {
     "contestId": {
       "max": 9007199254740991,
@@ -517,6 +531,9 @@ export const FIELDS = {
     },
     "accessCode": {
       "maxLength": 40
+    },
+    "verificationCode": {
+      "required": true
     },
     "quantity": {
       "min": 1,

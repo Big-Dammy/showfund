@@ -12,7 +12,7 @@ the full hosting plan, costs and step-by-step deployment, and
 
 - **Database**: SQLite → Postgres (Neon). `server/src/schema.ts` is the
   Drizzle pg-core translation of the Muse schema, column-for-column
-  identical to `../schema.sql` (all 13 tables). Epoch-ms timestamps stay
+  identical to `../schema.sql` (all 14 tables). Epoch-ms timestamps stay
   bigint in the database and are mapped to JS `Date` by a custom column
   type, and 0/1 flags became booleans, so the action logic is unchanged
   apart from the flag comparisons themselves.

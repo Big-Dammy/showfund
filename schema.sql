@@ -181,6 +181,24 @@ CREATE TABLE votes (
   created_at bigint NOT NULL
 );
 
+-- One row per verification code emailed to a voter. A code proves the
+-- voter controls the email address before their vote is counted: codes
+-- are single-use, expire after 10 minutes, and only the scrypt hash is
+-- stored — never the code itself. A row is tied to one contest + one
+-- email, so a code cannot be reused for another contest or voter.
+CREATE TABLE vote_verifications (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  contest_id bigint NOT NULL REFERENCES contests(id) ON DELETE CASCADE,
+  voter_email text NOT NULL,
+  code_hash text NOT NULL,
+  expires_at bigint NOT NULL,
+  attempts integer NOT NULL DEFAULT 0,
+  used_at bigint,
+  created_at bigint NOT NULL
+);
+
+CREATE INDEX idx_vote_verifications_contest_email ON vote_verifications(contest_id, voter_email);
+
 -- Indexes: uniques above are indexed automatically. Add lookups the app
 -- relies on (ticket code is UNIQUE; add the rest for list/dashboard queries).
 CREATE INDEX idx_events_promoter ON events(promoter_account_id);

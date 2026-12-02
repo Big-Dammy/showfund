@@ -13,9 +13,9 @@
 //
 // Money is integer pence (GBP) everywhere.
 
-import { scryptSync } from "node:crypto";
+import { randomInt, scryptSync } from "node:crypto";
 import { defineAction, z, type ActionsModule, type Ctx } from "./runtime";
-import { asc, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import * as schema from "./schema";
 
@@ -32,6 +32,85 @@ function hashPin(pin: string): string {
     r: 8,
     p: 1,
   }).toString("hex")}`;
+}
+
+// ---------- Vote email verification ----------
+// A free-text email used to be enough to vote: castVote only checked the
+// address LOOKED valid and hadn't voted before, so anyone could type a
+// made-up address — a new one each time — and vote repeatedly. Since
+// 2 Dec 2026 a vote only counts after the voter proves they control the
+// email address: requestVoteCode emails them a random 6-digit code and
+// castVote checks it. Codes are single-use, expire after 10 minutes,
+// allow at most 5 wrong attempts, and only the scrypt hash is ever
+// stored — the plain code is never written to the database, returned by
+// any action, or logged. The hash reuses the PIN pattern above (scrypt
+// with the deployment AUTH_SALT, distinct domain string so a PIN hash
+// can never double as a code hash).
+const VOTE_CODE_TTL_MS = 10 * 60_000; // 10 minutes
+const VOTE_CODE_MAX_ATTEMPTS = 5;
+const VOTE_CODE_MAX_PER_HOUR = 3; // per contest + email
+const VOTE_CODE_RESEND_COOLDOWN_MS = 60_000; // 60 seconds between codes
+function hashVoteCode(code: string): string {
+  return `scrypt:${scryptSync(`showfund:vote-code:${code}:v1`, AUTH_SALT, 32, {
+    N: 16384,
+    r: 8,
+    p: 1,
+  }).toString("hex")}`;
+}
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Sends the code by email through Resend (https://resend.com, HTTP API).
+// RESEND_API_KEY is a Render secret — it is never in code and never
+// logged. If it is not set, this throws a clear configuration error
+// instead of silently accepting the vote. RESEND_FROM defaults to
+// Resend's test sender: until the owner verifies a domain in Resend,
+// Resend only delivers mail sent from onboarding@resend.dev, and only
+// to the Resend account holder's own email address — so for real voters
+// the owner must verify a domain in Resend (free plan: 1 domain,
+// 3,000 emails/month, 100/day) and set RESEND_FROM to an address on
+// that domain. See env-vars.md.
+const RESEND_API_KEY = process.env.RESEND_API_KEY ?? "";
+const RESEND_FROM = process.env.RESEND_FROM ?? "ShowFund <onboarding@resend.dev>";
+async function sendVoteCodeEmail(to: string, contestTitle: string, code: string): Promise<void> {
+  if (!RESEND_API_KEY) {
+    throw new Error(
+      "Email verification isn't set up yet — the site owner needs to add an email-sending key (RESEND_API_KEY) before votes can be verified.",
+    );
+  }
+  const text =
+    `Hi,\n\n` +
+    `Your ShowFund voting code for "${contestTitle}" is:\n\n${code}\n\n` +
+    `It expires in 10 minutes. Enter it on the contest page to cast your vote.\n\n` +
+    `If you didn't ask for this code, just ignore this email — no vote will be counted.\n\n` +
+    `— ShowFund`;
+  let res: Response;
+  try {
+    res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: RESEND_FROM,
+        to: [to],
+        subject: "Your ShowFund voting code",
+        text,
+      }),
+    });
+  } catch {
+    throw new Error("We couldn't send the verification email — check your connection and try again in a moment.");
+  }
+  if (!res.ok) {
+    // Never surface the provider's raw error (it can contain account
+    // details) — log the status server-side and give the voter a plain
+    // message. A 403 here usually means the FROM address is not a
+    // verified Resend domain (see the note above).
+    console.error(`[showfund] Resend send failed: ${res.status}`);
+    throw new Error(
+      "We couldn't send the verification email — the code couldn't be delivered. Try again in a moment, or contact the organiser.",
+    );
+  }
 }
 // Every section of ShowFund offers the same two ways to list:
 //  - Pay As You Earn: nothing upfront — ShowFund takes a cut of the money
@@ -2206,15 +2285,114 @@ export const Actions = {
     },
   }),
 
+  requestVoteCode: defineAction({
+    description:
+      "Emails a voter a random 6-digit verification code for one voting contest, so their vote can only count once they prove they control the email address. The code is single-use, expires after 10 minutes, and only its scrypt hash is stored — the plain code is never returned or logged. Refused when voting hasn't opened or has closed, when the email is not on a registered-voters list (for registered contests), when the email already voted in a free contest, or when rate limits are hit (at most 3 codes per email per hour per contest, at least 60 seconds between codes). Needs RESEND_API_KEY set on the server or it fails with a clear configuration error instead of sending anything.",
+    request: z.object({
+      contestId: z.number().int().positive(),
+      voterEmail: z.string().trim().min(3).max(120),
+      accessCode: z.string().trim().max(40).default(""),
+    }),
+    response: z.object({ sent: z.boolean(), expiresInSeconds: z.number() }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const rows = await db
+        .select()
+        .from(schema.contests)
+        .where(eq(schema.contests.id, args.contestId))
+        .limit(1);
+      const contest = rows[0];
+      if (!contest) throw new Error("That contest could not be found.");
+      const status = contestStatus(contest, new Date());
+      if (status === "scheduled") {
+        throw new Error(`Voting hasn't opened yet — it opens ${contest.opensAt.toLocaleString("en-GB")}.`);
+      }
+      if (status === "closed") {
+        throw new Error("Voting has closed for this contest — the closing time has passed.");
+      }
+      const email = args.voterEmail.toLowerCase();
+      if (!EMAIL_RE.test(email)) {
+        throw new Error("Enter a valid email address — we'll send your voting code there.");
+      }
+      if (contest.eligibilityMode === "access_code") {
+        if (args.accessCode.trim().toUpperCase() !== contest.accessCode) {
+          throw new Error("That voting code isn't right — check it with the organiser and try again.");
+        }
+      }
+      if (contest.eligibilityMode === "registered") {
+        if (!registeredList(contest.registeredVoters).includes(email)) {
+          throw new Error("That email isn't on this contest's registered voters list, so it can't vote here. If you believe you should be registered, contact the organiser.");
+        }
+      }
+      if (contest.voteType === "free") {
+        const existing = await db
+          .select()
+          .from(schema.votes)
+          .where(eq(schema.votes.contestId, contest.id));
+        if (existing.some((v) => v.voterEmail.toLowerCase() === email)) {
+          throw new Error("This email has already voted in this contest — free contests are one vote per person.");
+        }
+      }
+      const now = new Date();
+      const hourAgo = new Date(now.getTime() - 3_600_000);
+      const recent = await db
+        .select()
+        .from(schema.voteVerifications)
+        .where(
+          and(
+            eq(schema.voteVerifications.contestId, contest.id),
+            eq(schema.voteVerifications.voterEmail, email),
+            gte(schema.voteVerifications.createdAt, hourAgo),
+          ),
+        );
+      if (recent.length >= VOTE_CODE_MAX_PER_HOUR) {
+        throw new Error("Too many codes sent to this email for this contest — try again in an hour.");
+      }
+      const latest = recent.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+      if (latest && now.getTime() - latest.createdAt.getTime() < VOTE_CODE_RESEND_COOLDOWN_MS) {
+        const wait = Math.ceil(
+          (VOTE_CODE_RESEND_COOLDOWN_MS - (now.getTime() - latest.createdAt.getTime())) / 1000,
+        );
+        throw new Error(`A code was just sent — wait ${wait} second${wait === 1 ? "" : "s"} before asking for another.`);
+      }
+      const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+      const inserted = await db
+        .insert(schema.voteVerifications)
+        .values({
+          contestId: contest.id,
+          voterEmail: email,
+          codeHash: hashVoteCode(code),
+          expiresAt: new Date(now.getTime() + VOTE_CODE_TTL_MS),
+          attempts: 0,
+        })
+        .returning({ id: schema.voteVerifications.id });
+      const row = inserted[0];
+      if (!row) throw new Error("requestVoteCode: insert returned no rows");
+      try {
+        await sendVoteCodeEmail(email, contest.title, code);
+      } catch (e) {
+        // The code was never delivered, so it must not linger as a
+        // usable (or rate-limit-consuming) row.
+        await db.delete(schema.voteVerifications).where(eq(schema.voteVerifications.id, row.id));
+        throw e;
+      }
+      return { sent: true, expiresInSeconds: VOTE_CODE_TTL_MS / 1000 };
+    },
+  }),
+
   castVote: defineAction({
     description:
-      "Casts votes for a contestant in a voting contest. Refused when voting has not opened yet or has closed (contests close automatically at their closing time, or earlier if the organiser ended them). FREE contests: quantity is forced to 1 and each voter email may vote only once in the contest — the email is the voter's verified identity. PAID contests: the voter pays the contest's per-vote price for each vote at the demo checkout in the browser (card details never reach this action, no real charge in this test build) and may buy up to 100 votes per purchase and buy again; eligibility still applies — access-code contests require the organiser's voting code and registered-voter contests only accept emails on the organiser's registered list.",
+      "Casts votes for a contestant in a voting contest. Refused when voting has not opened yet or has closed (contests close automatically at their closing time, or earlier if the organiser ended them). Every vote — free or paid — first needs the 6-digit code emailed by requestVoteCode for this contest and this email address: the code must match, must not have expired (10 minutes), must not have been used before, and survives at most 5 wrong attempts. FREE contests: quantity is forced to 1 and each voter email may vote only once in the contest. PAID contests: the voter pays the contest's per-vote price for each vote at the demo checkout in the browser (card details never reach this action, no real charge in this test build) and may buy up to 100 votes per purchase and buy again; eligibility still applies — access-code contests require the organiser's voting code and registered-voter contests only accept emails on the organiser's registered list.",
     request: z.object({
       contestId: z.number().int().positive(),
       contestantId: z.number().int().positive(),
       voterName: z.string().trim().min(1).max(80),
       voterEmail: z.string().trim().min(3).max(120),
       accessCode: z.string().trim().max(40).default(""),
+      verificationCode: z
+        .string()
+        .trim()
+        .regex(/^\d{6}$/, "Enter the 6-digit code we emailed you."),
       quantity: z.number().int().min(1).max(100).default(1),
     }),
     response: z.object({ contest: contestOut, votesCast: z.number(), totalPaidPence: z.number() }),
@@ -2235,7 +2413,7 @@ export const Actions = {
         throw new Error("Voting has closed for this contest — the closing time has passed.");
       }
       const email = args.voterEmail.toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (!EMAIL_RE.test(email)) {
         throw new Error("Enter a valid email address — it's how we make sure each person votes only once.");
       }
       if (contest.eligibilityMode === "access_code") {
@@ -2257,6 +2435,55 @@ export const Actions = {
       if (!contestant || contestant.contestId !== contest.id) {
         throw new Error("That contestant isn't in this contest.");
       }
+      // Email verification: the vote only counts after the voter proves
+      // they control this email address. The code is tied to this
+      // contest + this email, is single-use, expires after 10 minutes,
+      // and is invalidated after 5 wrong attempts. It is checked here —
+      // on the server, at vote time — so a made-up email can never count,
+      // whatever the browser sends.
+      const verifications = await db
+        .select()
+        .from(schema.voteVerifications)
+        .where(
+          and(
+            eq(schema.voteVerifications.contestId, contest.id),
+            eq(schema.voteVerifications.voterEmail, email),
+          ),
+        )
+        .orderBy(desc(schema.voteVerifications.createdAt))
+        .limit(1);
+      const verification = verifications[0];
+      if (!verification) {
+        throw new Error("We haven't sent a verification code to this email for this contest yet — tap “Send code” first.");
+      }
+      if (verification.usedAt) {
+        throw new Error("That code has already been used — request a new code to vote.");
+      }
+      if (verification.expiresAt.getTime() <= Date.now()) {
+        throw new Error("That code has expired — request a new one.");
+      }
+      if (verification.attempts >= VOTE_CODE_MAX_ATTEMPTS) {
+        throw new Error("Too many wrong attempts with that code — request a new code.");
+      }
+      if (hashVoteCode(args.verificationCode) !== verification.codeHash) {
+        const attempts = verification.attempts + 1;
+        await db
+          .update(schema.voteVerifications)
+          .set({ attempts })
+          .where(eq(schema.voteVerifications.id, verification.id));
+        if (attempts >= VOTE_CODE_MAX_ATTEMPTS) {
+          throw new Error("Too many wrong attempts with that code — request a new code.");
+        }
+        throw new Error(
+          `That code isn't right — check the email we sent and try again (${VOTE_CODE_MAX_ATTEMPTS - attempts} attempt${VOTE_CODE_MAX_ATTEMPTS - attempts === 1 ? "" : "s"} left).`,
+        );
+      }
+      // Mark the code used BEFORE inserting the votes, so it can never
+      // be replayed for a second vote.
+      await db
+        .update(schema.voteVerifications)
+        .set({ usedAt: new Date() })
+        .where(eq(schema.voteVerifications.id, verification.id));
       const isPaid = contest.voteType === "paid";
       const quantity = isPaid ? args.quantity : 1;
       if (!isPaid) {

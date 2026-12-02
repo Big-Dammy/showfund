@@ -8,7 +8,7 @@
 // check in (twice: second must fail) -> fundraiser + donation -> voting
 // contest + vote -> leaderboards -> FX rates (live Frankfurter fetch).
 //
-// Run: ADMIN_PASSWORD='Test-Admin-123!' bun tests/smoke.ts
+// Run: RESEND_API_KEY='test-key' ADMIN_PASSWORD='Test-Admin-123!' bun tests/smoke.ts
 
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
@@ -32,7 +32,7 @@ await client.exec(ddl);
 const tables = await client.query<{ tablename: string }>(
   "select tablename from pg_tables where schemaname='public'",
 );
-ok("schema.sql creates all 13 tables", tables.rows.length === 13, tables.rows.map((r) => r.tablename));
+ok("schema.sql creates all 14 tables", tables.rows.length === 14, tables.rows.map((r) => r.tablename));
 
 const rawDb = drizzle(client, { schema });
 // The neon-http driver used in production supports db.batch(); the
@@ -203,7 +203,42 @@ const contestFetched = await call("getContest", { id: contestRes.id as number })
 const contest = contestFetched.contest as AnyArgs;
 ok("createContest (free vote, prepaid)", contest.status === "open", contest);
 const contestantId = (contest.contestants as AnyArgs[])[0]!.id as number;
-const vote = await call("castVote", {
+
+// --- voting email verification ---
+// Stub fetch so Resend calls are captured, not sent: the code is read
+// back out of the captured email body, exactly as a voter would read it
+// from their inbox. Everything else (Frankfurter) passes through to the
+// real fetch. RESEND_API_KEY is set to a dummy value when running this
+// test (see the Run line at the top) so the send path is exercised.
+const realFetch = globalThis.fetch;
+const sentEmails: { to: string; text: string }[] = [];
+globalThis.fetch = (async (url: unknown, init?: unknown) => {
+  if (typeof url === "string" && url.includes("api.resend.com")) {
+    const body = JSON.parse(String((init as { body?: string }).body ?? "{}"));
+    sentEmails.push({ to: String((body.to as string[])[0] ?? ""), text: String(body.text ?? "") });
+    return { ok: true, status: 200, json: async () => ({ id: "test-email-id" }) } as unknown as Response;
+  }
+  return realFetch(url as unknown as string, init as RequestInit);
+}) as typeof fetch;
+const codeFromLastEmail = () => {
+  const m = sentEmails[sentEmails.length - 1]!.text.match(/(\d{6})/);
+  if (!m) throw new Error("no 6-digit code in captured email");
+  return m[1]!;
+};
+const backdateCodes = async (email: string) => {
+  await client.query("update vote_verifications set created_at = created_at - 61000 where voter_email = $1", [email]);
+};
+const voteArgs = (email: string, code: string) => ({
+  contestId: contest.id as number,
+  contestantId,
+  voterName: "Vera Voter",
+  voterEmail: email,
+  accessCode: "",
+  verificationCode: code,
+  quantity: 1,
+});
+
+const noCode = await callErr("castVote", {
   contestId: contest.id as number,
   contestantId,
   voterName: "Vera Voter",
@@ -211,15 +246,61 @@ const vote = await call("castVote", {
   accessCode: "",
   quantity: 1,
 });
-ok("castVote counts", (vote.contest as AnyArgs).totalVotes === 1, vote);
-const dup = await callErr("castVote", {
-  contestId: contest.id as number,
-  contestantId,
-  voterName: "Vera Voter",
-  voterEmail: "vera@example.com",
-  accessCode: "",
-  quantity: 1,
-});
+ok("castVote without a verification code is refused", noCode.length > 0, noCode);
+const unrequested = await callErr("castVote", voteArgs("vera@example.com", "123456"));
+ok("castVote with a code that was never sent is refused", unrequested.includes("haven't sent"), unrequested);
+
+const codeReq = await call("requestVoteCode", { contestId: contest.id as number, voterEmail: "vera@example.com", accessCode: "" });
+ok("requestVoteCode sends a code (10-minute expiry)", codeReq.sent === true && codeReq.expiresInSeconds === 600, codeReq);
+ok("requestVoteCode never returns the code itself", !("code" in codeReq) && sentEmails.length === 1 && sentEmails[0]!.to === "vera@example.com", sentEmails);
+const veraCode = codeFromLastEmail();
+ok("emailed code is 6 digits and names the contest", /^\d{6}$/.test(veraCode) && sentEmails[0]!.text.includes("Smoke Test Vote"), sentEmails[0]!.text);
+const stored = await client.query<{ code_hash: string }>("select code_hash from vote_verifications where voter_email = $1", ["vera@example.com"]);
+ok("code stored only as a scrypt hash, never in plain text", stored.rows.length === 1 && stored.rows[0]!.code_hash.startsWith("scrypt:") && stored.rows[0]!.code_hash.length > 20, stored.rows);
+
+const wrong = await callErr("castVote", voteArgs("vera@example.com", veraCode === "000000" ? "000001" : "000000"));
+ok("castVote with a wrong code is refused", wrong.includes("isn't right"), wrong);
+const vote = await call("castVote", voteArgs("vera@example.com", veraCode));
+ok("castVote with the right code counts", (vote.contest as AnyArgs).totalVotes === 1, vote);
+const reuse = await callErr("castVote", voteArgs("vera@example.com", veraCode));
+ok("reusing a spent code is refused", reuse.includes("already been used"), reuse);
+const dupCode = await callErr("requestVoteCode", { contestId: contest.id as number, voterEmail: "vera@example.com", accessCode: "" });
+ok("no new code once the email has already voted (free contest)", dupCode.includes("already voted"), dupCode);
+
+// Expired code: request one, backdate its expiry, then vote with it.
+await call("requestVoteCode", { contestId: contest.id as number, voterEmail: "vera2@example.com", accessCode: "" });
+const vera2Code = codeFromLastEmail();
+await client.query("update vote_verifications set expires_at = $1 where voter_email = $2", [Date.now() - 1000, "vera2@example.com"]);
+const expired = await callErr("castVote", voteArgs("vera2@example.com", vera2Code));
+ok("expired code is refused", expired.includes("expired"), expired);
+
+// Rate limits: immediate resend refused (60s cooldown), then at most
+// 3 codes per email per hour (backdating created_at to clear cooldown).
+await call("requestVoteCode", { contestId: contest.id as number, voterEmail: "rate@example.com", accessCode: "" });
+const cooldown = await callErr("requestVoteCode", { contestId: contest.id as number, voterEmail: "rate@example.com", accessCode: "" });
+ok("resend within 60 seconds is refused", cooldown.includes("wait"), cooldown);
+await backdateCodes("rate@example.com");
+await call("requestVoteCode", { contestId: contest.id as number, voterEmail: "rate@example.com", accessCode: "" });
+await backdateCodes("rate@example.com");
+await call("requestVoteCode", { contestId: contest.id as number, voterEmail: "rate@example.com", accessCode: "" });
+await backdateCodes("rate@example.com");
+const limited = await callErr("requestVoteCode", { contestId: contest.id as number, voterEmail: "rate@example.com", accessCode: "" });
+ok("4th code within an hour is refused", limited.includes("Too many codes"), limited);
+
+// Wrong-code lockout: 5 wrong attempts invalidate the code.
+await call("requestVoteCode", { contestId: contest.id as number, voterEmail: "lock@example.com", accessCode: "" });
+const lockCode = codeFromLastEmail();
+const wrongCode = lockCode === "000000" ? "000001" : "000000";
+for (let i = 0; i < 4; i++) {
+  const attempt = await callErr("castVote", voteArgs("lock@example.com", wrongCode));
+  if (!attempt.includes("isn't right")) throw new Error(`expected wrong-code refusal, got: ${attempt}`);
+}
+const locked = await callErr("castVote", voteArgs("lock@example.com", wrongCode));
+ok("5th wrong attempt invalidates the code", locked.includes("Too many wrong attempts"), locked);
+const lockedRight = await callErr("castVote", voteArgs("lock@example.com", lockCode));
+ok("even the right code fails after lockout", lockedRight.includes("Too many wrong attempts"), lockedRight);
+
+const dup = await callErr("castVote", voteArgs("vera@example.com", veraCode));
 ok("duplicate free vote refused", dup.length > 0, dup);
 
 // --- leaderboards + fx (live external fetch) ---

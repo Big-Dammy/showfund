@@ -846,8 +846,8 @@ const FAQ_GROUPS: { title: string; qas: { q: string; a: string }[] }[] = [
   {
     title: "Voting contests",
     qas: [
-      { q: "How do I vote?", a: "Open the Voting section, pick a contest that is open, choose your contestant, and enter your name and email. Some contests also ask for a voting code from the organiser, and registered-voter contests only accept emails on the organiser's list. Your vote is counted straight away — the counters and bars on the contest page and on the Leaderboards page move as votes come in." },
-      { q: "Why do I have to give an email to vote?", a: "Your email is your voter ID on ShowFund: it is how the one-vote-per-person rule is enforced, in every contest. The same email cannot vote twice in the same contest, whichever contestant it picks." },
+      { q: "How do I vote?", a: "Open the Voting section, pick a contest that is open, choose your contestant, and enter your name and email. We then email you a 6-digit code — enter it on the contest page to prove the email is yours, and your vote is counted. Some contests also ask for a voting code from the organiser, and registered-voter contests only accept emails on the organiser's list. The counters and bars on the contest page and on the Leaderboards page move as votes come in." },
+      { q: "Why do I have to give an email to vote?", a: "Your email is your voter ID on ShowFund: it is how the one-vote-per-person rule is enforced, in every contest. The same email cannot vote twice in the same contest, whichever contestant it picks. We also email you a 6-digit code before your vote counts, to prove the email is really yours — a made-up address can't vote, and neither can a new made-up address each time." },
       { q: "Who is allowed to vote in a contest?", a: "The organiser chooses when they create the contest, and the contest page states it plainly: Open to everyone (one vote per email), One vote per email address, Voting code required (the organiser shares a code with their voters), or Registered voters only (the organiser uploads a list of voter emails — the closest equivalent of an electoral roll — and only those emails can vote, once each)." },
       { q: "Could ShowFund run a real country election?", a: "Not as it stands — and it should not be used for a binding national or local government election. A real election needs checks ShowFund does not do: verifying each voter against the official electoral register, checking government-issued photo ID and eligibility (citizenship, age, address) through a certified identity provider, issuing a unique voter credential tied to the person's official voter record, and independent auditing and certification of the result. ShowFund's registered-voters list plus one-vote-per-email is designed for talent shows, awards, school and community votes — the organiser's own list is the register for those. For an official election you would need the electoral authority's register and ID verification connected and the process legally approved first." },
       { q: "When does voting close?", a: "The organiser sets an opening and a closing time when creating the contest. Voting opens and closes at those times automatically — after the closing time the vote form switches off, late votes are refused by the server as well, and the standings at that moment are final. The organiser can also close their contest early from their dashboard. Every open contest shows a live countdown." },
@@ -1084,7 +1084,7 @@ const TERMS_SECTIONS: { title: string; body: string[] }[] = [
     title: "13. Voting contests",
     body: [
       "Voting contests are run by their organisers, who set the contestants, the rules, who is eligible to vote, and the opening and closing times. The fee model depends on the vote type chosen at listing — ShowFund's two ways to list: for a FREE vote contest (Prepay & Keep It All) the organiser prepays a one-off contest fee (£10, £25 or £50 in this test version — a demo payment, no real money taken) before the contest can open, and voters pay nothing; for a PAID vote contest (Pay As You Earn) there is no upfront fee, voters pay the organiser's per-vote price before their votes count, and ShowFund takes 10% of the vote payments with the organiser keeping 90%. Voting opens and closes at the set times automatically; votes attempted after closing are refused, and the organiser may close a contest early, after which the standings are final.",
-      "In a free contest each person may vote once, enforced by email address. In a paid contest a voter may buy several votes in one purchase and may buy again; each purchase is charged per vote. Depending on the contest's eligibility rule, voters may also need the organiser's voting code, or their email must appear on the organiser's registered voters list. Votes cannot be changed or withdrawn. Vote counts and standings shown on the site are calculated from recorded votes and update live.",
+      "In a free contest each person may vote once, enforced by email address: before a vote counts, a 6-digit code is emailed to the address given and must be entered on the contest page. The code is single-use, expires after 10 minutes, and only works for that contest and that email, so a made-up address cannot vote. In a paid contest a voter may buy several votes in one purchase and may buy again; each purchase is charged per vote. Depending on the contest's eligibility rule, voters may also need the organiser's voting code, or their email must appear on the organiser's registered voters list. Votes cannot be changed or withdrawn. Vote counts and standings shown on the site are calculated from recorded votes and update live.",
       "ShowFund voting is for talent shows, awards, school, community and similar contests. It is not an official electoral system: it does not verify voters against a government electoral register or check government-issued ID, and results on ShowFund must not be presented as the outcome of a binding public election.",
     ],
   },
@@ -6089,6 +6089,13 @@ function ContestDetail({ id, onBack }: { id: number; onBack: () => void }) {
   const [cardSubmitted, setCardSubmitted] = useState(false);
   const [formError, setFormError] = useState("");
   const [votedMsg, setVotedMsg] = useState("");
+  // Two-step voting: step 1 collects who is voting; step 2 verifies the
+  // email with the 6-digit code we emailed (requestVoteCode) before the
+  // vote — or, for paid votes, the card payment — can happen. The code
+  // is never shown in the UI beyond the input the voter types into.
+  const [voteStep, setVoteStep] = useState<"details" | "code">("details");
+  const [verificationCode, setVerificationCode] = useState("");
+  const [codeSentAt, setCodeSentAt] = useState<number | null>(null);
   useEffect(() => {
     if (selected == null && contest && contest.contestants.length > 0) {
       setSelected(contest.contestants[0]?.id ?? null);
@@ -6103,6 +6110,7 @@ function ContestDetail({ id, onBack }: { id: number; onBack: () => void }) {
         voterName: voterName.trim(),
         voterEmail: voterEmail.trim(),
         accessCode: accessCode.trim(),
+        verificationCode: verificationCode.trim(),
         quantity: contest?.voteType === "paid" ? quantity : 1,
       }),
     onSuccess: (d) => {
@@ -6112,8 +6120,26 @@ function ContestDetail({ id, onBack }: { id: number; onBack: () => void }) {
           ? `Done — ${d.votesCast} paid votes counted (${money(d.totalPaidPence)} in this demo checkout). The counters above have moved.`
           : "Done — your vote is counted. The counters above have moved.",
       );
+      setVoteStep("details");
+      setVerificationCode("");
+      setCodeSentAt(null);
       queryClient.invalidateQueries({ queryKey: ["contest", id] });
       queryClient.invalidateQueries({ queryKey: ["leaderboards"] });
+    },
+    onError: (e) => setFormError(e.message),
+  });
+
+  const requestCode = useMutation({
+    mutationFn: async () =>
+      await api.requestVoteCode({
+        contestId: id,
+        voterEmail: voterEmail.trim(),
+        accessCode: accessCode.trim(),
+      }),
+    onSuccess: () => {
+      setFormError("");
+      setCodeSentAt(Date.now());
+      setVoteStep("code");
     },
     onError: (e) => setFormError(e.message),
   });
@@ -6131,6 +6157,19 @@ function ContestDetail({ id, onBack }: { id: number; onBack: () => void }) {
       : "Voting is closed";
   const leaderVotes = contest.contestants[0]?.votes ?? 0;
   const isPaid = contest.voteType === "paid";
+  // Verification-code timing, ticking on the same 1-second clock as the
+  // voting countdown above: the code expires 10 minutes after it was
+  // sent, and a new one can't be requested for 60 seconds.
+  const codeExpiresMs = codeSentAt == null ? null : codeSentAt + 10 * 60_000;
+  const codeSecsLeft = codeExpiresMs == null ? 0 : Math.max(0, Math.floor((codeExpiresMs - nowMs) / 1000));
+  const codeCountdown =
+    codeExpiresMs == null
+      ? ""
+      : codeSecsLeft > 0
+        ? `Code expires in ${Math.floor(codeSecsLeft / 60)}:${String(codeSecsLeft % 60).padStart(2, "0")}`
+        : "That code has expired — request a new one.";
+  const resendWaitSecs = codeSentAt == null ? 0 : Math.max(0, Math.ceil((60_000 - (nowMs - codeSentAt)) / 1000));
+  const selectedContestant = contest.contestants.find((ct) => ct.id === selected) ?? null;
 
   return (
     <div className="mx-auto mt-6 max-w-4xl">
@@ -6189,10 +6228,11 @@ function ContestDetail({ id, onBack }: { id: number; onBack: () => void }) {
           <section className="card-elev mt-5 rounded-[26px] p-5 sm:p-6" aria-label="Rules and who can vote">
             <h2 className="font-display text-lg font-extrabold">Rules &amp; who can vote</h2>
             <p className="mt-2 inline-flex rounded-full bg-[var(--green-soft)] px-3 py-1 text-xs font-extrabold text-[var(--green)]">🗳️ {contest.eligibilityLabel}</p>
-            <p className="mt-1 inline-flex rounded-full bg-[var(--surface-alt)] px-3 py-1 text-xs font-extrabold">{isPaid ? `Paid vote — ${money(contest.votePricePence)} per vote · buy up to 100 at a time` : "Free vote — one vote per person, counted by email"}</p>
+            <p className="mt-1 inline-flex rounded-full bg-[var(--surface-alt)] px-3 py-1 text-xs font-extrabold">{isPaid ? `Paid vote — ${money(contest.votePricePence)} per vote · buy up to 100 at a time` : "Free vote — one vote per person, counted by verified email"}</p>
             <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-[var(--dim)]">{contest.rules}</p>
             <ul className="mt-3 grid gap-1.5 text-sm text-[var(--dim)]">
               <li>• Voting window: {formatInstant(contest.opensAt)} → {formatInstant(contest.closesAt)} — it closes automatically when the time is up; late votes are refused.</li>
+              <li>• Before your vote counts, we email a 6-digit code to the address you give — enter it to prove the email is yours. A made-up address can't vote, and the code only works for this contest, expires after 10 minutes, and can't be reused.</li>
               <li>• Opens/closes are enforced by the server clock, not your device.</li>
               {contest.eligibilityMode === "registered" && <li>• Your email must be on the organiser's registered voters list — if it isn't, the vote is refused and the organiser is the person to ask.</li>}
               {contest.eligibilityMode === "access_code" && <li>• You need the voting code the organiser shared with their voters.</li>}
@@ -6209,10 +6249,15 @@ function ContestDetail({ id, onBack }: { id: number; onBack: () => void }) {
                 e.preventDefault();
                 setFormError("");
                 setVotedMsg("");
-                if (selected == null) { setFormError("Pick a contestant first."); return; }
-                if (!voterName.trim()) { setFormError("Add your name so the organiser can see who voted."); return; }
-                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(voterEmail.trim())) { setFormError("Enter a valid email address — it's your voter ID, and how the one-vote rule is enforced."); return; }
-                if (contest.eligibilityMode === "access_code" && !accessCode.trim()) { setFormError("This contest needs its voting code — the organiser shares it with their voters."); return; }
+                if (voteStep === "details") {
+                  if (selected == null) { setFormError("Pick a contestant first."); return; }
+                  if (!voterName.trim()) { setFormError("Add your name so the organiser can see who voted."); return; }
+                  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(voterEmail.trim())) { setFormError("Enter a valid email address — we'll send your voting code there."); return; }
+                  if (contest.eligibilityMode === "access_code" && !accessCode.trim()) { setFormError("This contest needs its voting code — the organiser shares it with their voters."); return; }
+                  requestCode.mutate();
+                  return;
+                }
+                if (!/^\d{6}$/.test(verificationCode.trim())) { setFormError("Enter the 6-digit code from the email we sent you."); return; }
                 if (isPaid) {
                   setCardSubmitted(true);
                   if (!isCardPaymentValid(cardPayment)) { setFormError(`Check your card details — paid votes are charged ${money(contest.votePricePence)} per vote before they count.`); return; }
@@ -6220,51 +6265,98 @@ function ContestDetail({ id, onBack }: { id: number; onBack: () => void }) {
                 vote.mutate();
               }}
             >
-              <fieldset>
-                <legend className="text-sm font-medium">Your contestant</legend>
-                <div className="mt-1.5 grid gap-1.5" role="radiogroup" aria-label="Choose a contestant">
-                  {contest.contestants.map((ct) => (
-                    <label key={ct.id} className={`flex cursor-pointer items-center gap-2.5 rounded-xl border-2 px-3.5 py-2.5 ${selected === ct.id ? "border-[var(--green)] bg-[var(--green-soft)]" : "border-[var(--border)]"}`}>
-                      <input type="radio" name="contestant" aria-label={`Vote for ${ct.name}`} className="h-4 w-4 shrink-0 accent-emerald-600" checked={selected === ct.id} onChange={() => setSelected(ct.id)} />
-                      <span className="min-w-0 flex-1 truncate text-sm font-bold">{ct.name}</span>
-                      <span className="shrink-0 font-display text-sm font-black tabular-nums">{ct.votes}</span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              <label className="grid gap-1 text-sm font-medium">Your name
-                <input {...FIELDS.castVote.voterName} aria-label="Your name" className={inputCls} value={voterName} onChange={(e) => setVoterName(e.target.value)} placeholder="e.g. Adaeze Okafor" />
-              </label>
-              <label className="grid gap-1 text-sm font-medium">Your email — your voter ID
-                <input {...FIELDS.castVote.voterEmail} type="email" aria-label="Your email address" className={inputCls} value={voterEmail} onChange={(e) => setVoterEmail(e.target.value)} placeholder="you@example.com" />
-                <span className="text-xs font-normal text-[var(--dim)]">{contest.eligibilityMode === "registered" ? "Must match the email on the organiser's registered voters list." : isPaid ? "Recorded with your paid votes so the organiser can audit the count." : "One free vote per email — this email can't vote again in this contest."}</span>
-              </label>
-              {contest.eligibilityMode === "access_code" && (
-                <label className="grid gap-1 text-sm font-medium">Voting code
-                  <input {...FIELDS.castVote.accessCode} aria-label="Voting code" className={inputCls} value={accessCode} onChange={(e) => setAccessCode(e.target.value)} placeholder="Code from the organiser" />
-                </label>
-              )}
-              {isPaid && (
+              {voteStep === "details" ? (
                 <>
-                  <label className="grid gap-1 text-sm font-medium">How many votes?
-                    <span className="flex items-center gap-2">
-                      <button type="button" aria-label="One fewer vote" className="chip-btn flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] text-lg font-bold" onClick={() => setQuantity((q) => Math.max(1, q - 1))}>−</button>
-                      <input {...FIELDS.castVote.quantity} aria-label="Number of votes to buy" inputMode="numeric" className={`${inputCls} text-center font-display text-lg font-extrabold`} value={quantity} onChange={(e) => { const n = Math.round(Number(e.target.value)); setQuantity(Number.isFinite(n) ? Math.min(100, Math.max(1, n)) : 1); }} />
-                      <button type="button" aria-label="One more vote" className="chip-btn flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] text-lg font-bold" onClick={() => setQuantity((q) => Math.min(100, q + 1))}>+</button>
-                    </span>
-                    <span className="text-xs font-normal text-[var(--dim)]">{quantity} vote{quantity === 1 ? "" : "s"} × {money(contest.votePricePence)} = <strong className="text-[var(--text)]">{money(quantity * contest.votePricePence)}</strong>.</span>
+                  <fieldset>
+                    <legend className="text-sm font-medium">Your contestant</legend>
+                    <div className="mt-1.5 grid gap-1.5" role="radiogroup" aria-label="Choose a contestant">
+                      {contest.contestants.map((ct) => (
+                        <label key={ct.id} className={`flex cursor-pointer items-center gap-2.5 rounded-xl border-2 px-3.5 py-2.5 ${selected === ct.id ? "border-[var(--green)] bg-[var(--green-soft)]" : "border-[var(--border)]"}`}>
+                          <input type="radio" name="contestant" aria-label={`Vote for ${ct.name}`} className="h-4 w-4 shrink-0 accent-emerald-600" checked={selected === ct.id} onChange={() => setSelected(ct.id)} />
+                          <span className="min-w-0 flex-1 truncate text-sm font-bold">{ct.name}</span>
+                          <span className="shrink-0 font-display text-sm font-black tabular-nums">{ct.votes}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <label className="grid gap-1 text-sm font-medium">Your name
+                    <input {...FIELDS.castVote.voterName} aria-label="Your name" className={inputCls} value={voterName} onChange={(e) => setVoterName(e.target.value)} placeholder="e.g. Adaeze Okafor" />
                   </label>
-                  <div>
-                    <p className="text-sm font-medium">Pay for your votes by card</p>
-                    <CardPaymentFields idPrefix="vote-card" value={cardPayment} onChange={setCardPayment} submitted={cardSubmitted} />
-                    <p className="mt-1.5 text-xs text-[var(--dim)]">Test checkout: card details are checked in your browser only, never sent to or stored on ShowFund, and no real payment is taken. Your votes count as soon as the checks pass.</p>
+                  <label className="grid gap-1 text-sm font-medium">Your email — your voter ID
+                    <input {...FIELDS.castVote.voterEmail} type="email" aria-label="Your email address" className={inputCls} value={voterEmail} onChange={(e) => setVoterEmail(e.target.value)} placeholder="you@example.com" />
+                    <span className="text-xs font-normal text-[var(--dim)]">{contest.eligibilityMode === "registered" ? "Must match the email on the organiser's registered voters list." : isPaid ? "Recorded with your paid votes so the organiser can audit the count." : "One free vote per email — this email can't vote again in this contest."}</span>
+                  </label>
+                  {contest.eligibilityMode === "access_code" && (
+                    <label className="grid gap-1 text-sm font-medium">Voting code
+                      <input {...FIELDS.castVote.accessCode} aria-label="Voting code" className={inputCls} value={accessCode} onChange={(e) => setAccessCode(e.target.value)} placeholder="Code from the organiser" />
+                    </label>
+                  )}
+                  {isPaid && (
+                    <label className="grid gap-1 text-sm font-medium">How many votes?
+                      <span className="flex items-center gap-2">
+                        <button type="button" aria-label="One fewer vote" className="chip-btn flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] text-lg font-bold" onClick={() => setQuantity((q) => Math.max(1, q - 1))}>−</button>
+                        <input {...FIELDS.castVote.quantity} aria-label="Number of votes to buy" inputMode="numeric" className={`${inputCls} text-center font-display text-lg font-extrabold`} value={quantity} onChange={(e) => { const n = Math.round(Number(e.target.value)); setQuantity(Number.isFinite(n) ? Math.min(100, Math.max(1, n)) : 1); }} />
+                        <button type="button" aria-label="One more vote" className="chip-btn flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] text-lg font-bold" onClick={() => setQuantity((q) => Math.min(100, q + 1))}>+</button>
+                      </span>
+                      <span className="text-xs font-normal text-[var(--dim)]">{quantity} vote{quantity === 1 ? "" : "s"} × {money(contest.votePricePence)} = <strong className="text-[var(--text)]">{money(quantity * contest.votePricePence)}</strong>.</span>
+                    </label>
+                  )}
+                  <p className="text-sm leading-relaxed text-[var(--dim)]">We email you a 6-digit code to prove this email is yours — a made-up address can't vote, and neither can the same address twice in a free contest.</p>
+                </>
+              ) : (
+                <>
+                  <div className="rounded-2xl bg-[var(--green-soft)] px-4 py-3 text-sm font-medium text-[var(--green)]" role="status">
+                    Code sent to <strong>{voterEmail.trim()}</strong>
+                    {selectedContestant ? <> — voting for <strong>{selectedContestant.name}</strong></> : null}
+                    {isPaid ? <> — {quantity} vote{quantity === 1 ? "" : "s"} ({money(quantity * contest.votePricePence)})</> : null}.
+                    Enter it below to confirm this email is yours.
                   </div>
+                  <label className="grid gap-1 text-sm font-medium">Verification code
+                    <input {...FIELDS.castVote.verificationCode} aria-label="6-digit verification code" inputMode="numeric" autoComplete="one-time-code" className={`${inputCls} text-center font-display text-2xl font-black tracking-[0.35em]`} value={verificationCode} onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="••••••" />
+                    <span className="text-xs font-normal text-[var(--dim)]">{codeCountdown} Check your inbox (and spam folder) — the code is single-use and only works for this contest and this email.</span>
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <button
+                      type="button"
+                      disabled={requestCode.isPending || resendWaitSecs > 0}
+                      className="font-bold text-[var(--accent)] underline disabled:opacity-50"
+                      onClick={() => { setFormError(""); requestCode.mutate(); }}
+                    >
+                      {requestCode.isPending ? "Sending…" : resendWaitSecs > 0 ? `Resend code (${resendWaitSecs}s)` : "Resend code"}
+                    </button>
+                    <button
+                      type="button"
+                      className="font-bold text-[var(--dim)] underline"
+                      onClick={() => { setVoteStep("details"); setVerificationCode(""); setFormError(""); }}
+                    >
+                      Use a different email
+                    </button>
+                  </div>
+                  {isPaid && (
+                    <div>
+                      <p className="text-sm font-medium">Pay for your votes by card</p>
+                      <CardPaymentFields idPrefix="vote-card" value={cardPayment} onChange={setCardPayment} submitted={cardSubmitted} />
+                      <p className="mt-1.5 text-xs text-[var(--dim)]">Test checkout: card details are checked in your browser only, never sent to or stored on ShowFund, and no real payment is taken. Your votes count as soon as the checks pass.</p>
+                    </div>
+                  )}
                 </>
               )}
               {formError && <p role="alert" className="text-sm font-medium text-[var(--accent)]">{formError}</p>}
               {votedMsg && <p role="status" className="rounded-xl bg-[var(--green-soft)] px-3.5 py-2.5 text-sm font-bold text-[var(--green)]">{votedMsg}</p>}
-              <button type="submit" disabled={vote.isPending} className="btn-ink w-full rounded-full py-3.5 font-display text-base font-bold disabled:opacity-50">
-                {vote.isPending ? "Counting…" : isPaid ? `Pay ${money(quantity * contest.votePricePence)} · Cast ${quantity} vote${quantity === 1 ? "" : "s"}` : "Vote — it's free"}
+              <button
+                type="submit"
+                disabled={voteStep === "details" ? requestCode.isPending : vote.isPending}
+                className="btn-ink w-full rounded-full py-3.5 font-display text-base font-bold disabled:opacity-50"
+              >
+                {voteStep === "details"
+                  ? requestCode.isPending
+                    ? "Sending code…"
+                    : "Send verification code"
+                  : vote.isPending
+                    ? "Counting…"
+                    : isPaid
+                      ? `Pay ${money(quantity * contest.votePricePence)} · Cast ${quantity} vote${quantity === 1 ? "" : "s"}`
+                      : "Verify & cast my vote"}
               </button>
               <p className="text-center font-display text-xs font-bold tabular-nums text-[var(--dim)]" aria-label="Time left to vote">{countdown}</p>
             </form>

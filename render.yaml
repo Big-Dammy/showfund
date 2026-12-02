@@ -30,3 +30,16 @@ services:
       # every stored PIN hash, so everyone would have to re-register).
       - key: AUTH_SALT
         generateValue: true
+      # Resend API key for voting email verification codes. Secret — set
+      # it in the Render dashboard. Without it, requestVoteCode fails and
+      # no vote can be verified. Free Resend account, API key with
+      # "sending_access" permission.
+      - key: RESEND_API_KEY
+        sync: false
+      # Address vote verification codes are sent FROM. Until a domain is
+      # verified in Resend, mail can only be sent from
+      # onboarding@resend.dev (and only to the Resend account holder's
+      # own email). For real voters, verify a domain in Resend and set
+      # this to an address on it, e.g. ShowFund <verify@yourdomain.com>.
+      - key: RESEND_FROM
+        value: ShowFund <onboarding@resend.dev>

@@ -2,7 +2,7 @@
 // server/src/schema.ts from the Muse SQLite test build.
 //
 // Column-for-column translation of the verified SQLite schema, matching
-// schema.sql in this folder (all 13 tables):
+// schema.sql in this folder (all 14 tables):
 //   INTEGER PK AUTOINCREMENT -> bigint GENERATED ALWAYS AS IDENTITY
 //   integer epoch-ms timestamps -> bigint, mapped to/from JS Date by the
 //     timestampMs custom type so the action code keeps using Date objects
@@ -255,6 +255,24 @@ export const votes = pgTable("votes", {
     .references(() => contestants.id),
   voterName: text("voter_name").notNull(),
   voterEmail: text("voter_email").notNull().default(""),
+  createdAt: createdAt(),
+});
+
+// One row per email verification code sent to a voter. A code proves the
+// voter controls the email address before their vote is counted: codes
+// are single-use, expire after 10 minutes, and only the scrypt hash is
+// stored — never the code itself. A row is tied to one contest + one
+// email, so a code cannot be reused for another contest or voter.
+export const voteVerifications = pgTable("vote_verifications", {
+  id: id(),
+  contestId: bigint("contest_id", { mode: "number" })
+    .notNull()
+    .references(() => contests.id),
+  voterEmail: text("voter_email").notNull(),
+  codeHash: text("code_hash").notNull(),
+  expiresAt: timestampMs("expires_at").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  usedAt: timestampMs("used_at"),
   createdAt: createdAt(),
 });
 
