@@ -291,15 +291,34 @@ export function App() {
   // Start a fundraiser, Start a vote) fan out from one pulsating heart
   // instead of taking up three pill buttons in the header.
   const [createOpen, setCreateOpen] = useState(false);
+  // The panel stays mounted for ~260ms after closing so the buttons can
+  // slide back into the heart instead of vanishing instantly.
+  const [createRendered, setCreateRendered] = useState(false);
+  const createCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const createRef = useRef<HTMLDivElement | null>(null);
+  const openCreate = () => {
+    if (createCloseTimerRef.current !== null) { clearTimeout(createCloseTimerRef.current); createCloseTimerRef.current = null; }
+    setCreateRendered(true);
+    // Mount hidden first, then flip open on the next frame so the
+    // slide-in transition actually plays.
+    requestAnimationFrame(() => requestAnimationFrame(() => setCreateOpen(true)));
+  };
+  const closeCreate = () => {
+    setCreateOpen(false);
+    if (createCloseTimerRef.current !== null) clearTimeout(createCloseTimerRef.current);
+    createCloseTimerRef.current = setTimeout(() => { setCreateRendered(false); createCloseTimerRef.current = null; }, 260);
+  };
+  useEffect(() => () => {
+    if (createCloseTimerRef.current !== null) clearTimeout(createCloseTimerRef.current);
+  }, []);
   // Close the fan-out on Escape or on a click/tap anywhere outside it.
   useEffect(() => {
     if (!createOpen) return;
     const onPointerDown = (e: PointerEvent) => {
-      if (createRef.current && !createRef.current.contains(e.target as Node)) setCreateOpen(false);
+      if (createRef.current && !createRef.current.contains(e.target as Node)) closeCreate();
     };
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") setCreateOpen(false);
+      if (e.key === "Escape") closeCreate();
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -307,6 +326,8 @@ export function App() {
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
+    // closeCreate is stable enough for this effect's lifetime.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [createOpen]);
   const [printNode, setPrintNode] = useState<ReactNode>(null);
   const [account, setAccount] = useState<AccountItem | null>(() => loadStoredAccount());
@@ -552,13 +573,16 @@ export function App() {
               {account ? `${isAdmin(account) ? "🛡️" : "👤"} ${account.displayName.split(" ")[0]} · ${roleLabel(account)}` : "Sign in / Register"}
             </button>
             {/* One pulsating heart fans out the three listing actions
-                (Sell tickets / Start a fundraiser / Start a vote). Click
-                the heart again, press Escape, or tap elsewhere to retract
-                them. Sign in / Register stays as its own button. */}
+                (Sell tickets / Start a fundraiser / Start a vote) in a
+                vertical column to the LEFT of the heart — each button
+                slides in from the heart towards the left, staggered, and
+                slides back into it when closed. Click the heart again,
+                press Escape, or tap elsewhere to retract them. Sign in /
+                Register stays as its own button. */}
             <div ref={createRef} className="relative shrink-0">
               <button
                 type="button"
-                onClick={() => setCreateOpen((v) => !v)}
+                onClick={() => (createOpen ? closeCreate() : openCreate())}
                 className={`sf-heart ${createOpen ? "sf-heart-open" : ""} flex h-10 w-10 items-center justify-center rounded-full text-white shadow-[var(--shadow-card)]`}
                 aria-label="Create — sell tickets, start a fundraiser, or start a vote"
                 aria-expanded={createOpen}
@@ -568,31 +592,35 @@ export function App() {
                   <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
                 </svg>
               </button>
-              {createOpen && (
+              {createRendered && (
                 <div
                   id="create-fanout"
-                  className="create-fanout absolute right-0 top-[calc(100%+10px)] z-40 w-[min(320px,calc(100vw-2rem))] rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-[var(--shadow-lift)]"
+                  data-open={createOpen}
+                  className="create-fanout absolute z-40 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-[var(--shadow-lift)]"
                 >
                   <button
                     type="button"
-                    onClick={() => { setCreateOpen(false); startSellTickets(); }}
-                    className="btn-accent mb-1.5 block w-full rounded-full px-4 py-2.5 text-left text-sm font-bold"
+                    onClick={() => { closeCreate(); startSellTickets(); }}
+                    className="fanout-btn btn-accent mb-1.5 block w-full rounded-full px-4 py-2.5 text-left text-sm font-bold"
+                    style={{ transitionDelay: createOpen ? "0ms" : "140ms" }}
                     aria-label={canDo(account, "promoter") ? "Sell tickets — list a show from your account" : "Sell tickets — set up your account first"}
                   >
                     Sell tickets
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setCreateOpen(false); startFundraiser(); }}
-                    className="btn-gold mb-1.5 block w-full rounded-full px-4 py-2.5 text-left text-sm font-bold"
+                    onClick={() => { closeCreate(); startFundraiser(); }}
+                    className="fanout-btn btn-gold mb-1.5 block w-full rounded-full px-4 py-2.5 text-left text-sm font-bold"
+                    style={{ transitionDelay: createOpen ? "70ms" : "70ms" }}
                     aria-label={canDo(account, "organiser") ? "Start a fundraiser from your account" : "Start a fundraiser — set up your account first"}
                   >
                     Start a fundraiser
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setCreateOpen(false); startVote(); }}
-                    className="btn-ink block w-full rounded-full px-4 py-2.5 text-left text-sm font-bold"
+                    onClick={() => { closeCreate(); startVote(); }}
+                    className="fanout-btn btn-ink block w-full rounded-full px-4 py-2.5 text-left text-sm font-bold"
+                    style={{ transitionDelay: createOpen ? "140ms" : "0ms" }}
                     aria-label={canDo(account, "organiser") ? "Start a voting contest from your account" : "Start a voting contest — set up your account first"}
                   >
                     Start a vote

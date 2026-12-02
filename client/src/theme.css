@@ -643,8 +643,13 @@ input[type="search"]::-webkit-search-cancel-button {
 
 /* Header "Create" heart: a real heart shape (SVG in App) that beats
    gently like a heartbeat when idle and faster while its three actions
-   are fanned out. The glow ring breathes with the beat. The fan-out
-   panel slides down out of the heart and retracts when it closes. */
+   are fanned out. The glow ring breathes with the beat. The fan-out is
+   a vertical column that sits immediately to the LEFT of the heart,
+   just below the header row — a column centred on the heart itself
+   would cover the Sign in / Register button and run off the top of the
+   screen. Each button slides in from the heart (from the right) towards
+   the left, staggered top to bottom, and slides back into the heart in
+   reverse order when it closes. */
 @keyframes sf-heartbeat {
   0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
   14% { transform: scale(1.14); box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 18%, transparent); }
@@ -667,13 +672,39 @@ input[type="search"]::-webkit-search-cancel-button {
 .sf-heart-open {
   animation: sf-heartbeat-fast 0.5s ease-in-out infinite;
 }
-@keyframes sf-fanout-in {
-  from { opacity: 0; transform: translateY(-8px) scale(0.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
 .create-fanout {
-  animation: sf-fanout-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
-  transform-origin: top right;
+  /* To the left of the heart, just below the header row. */
+  top: calc(100% + 10px);
+  right: calc(100% + 12px);
+  width: 240px;
+  max-width: calc(100vw - 3rem);
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+.create-fanout[data-open="true"] {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
+.create-fanout .fanout-btn {
+  /* Hidden off to the right, at the heart, until the panel opens. */
+  opacity: 0;
+  transform: translateX(28px);
+  transition: opacity 0.25s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.create-fanout[data-open="true"] .fanout-btn {
+  opacity: 1;
+  transform: translateX(0);
+}
+/* Very narrow screens: there is no room to the left of the heart, so the
+   column drops straight under it instead of running off the left edge. */
+@media (max-width: 560px) {
+  .create-fanout {
+    right: 0;
+    width: min(280px, calc(100vw - 2rem));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -695,7 +726,8 @@ input[type="search"]::-webkit-search-cancel-button {
   .motion-scanline,
   .motion-spin-slow { animation: none; }
   .sf-heart, .sf-heart-open { animation: none; }
-  .create-fanout { animation: none; }
+  .create-fanout { animation: none; transition: none; }
+  .create-fanout .fanout-btn { transition: none; }
   .sections-panel, .sections-backdrop { animation: none; }
   .help-panel { animation: none; }
   .page-enter, .page-progress-bar { animation: none; }
