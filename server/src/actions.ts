@@ -644,6 +644,35 @@ const weatherDayOut = z.object({
   precipChancePct: z.number().nullable(),
 });
 
+// Open-Meteo's forecast endpoint intermittently answers 503 "The service
+// is overloaded" (seen repeatedly from both this VM and the live Render
+// service on 2 Dec 2026, while geocoding and smaller forecast queries
+// still answered 200) — a single attempt is not enough. Retry transient
+// failures (network errors, 429, 5xx) with backoff, and cache each
+// successful forecast in memory for 30 minutes so a repeat lookup — or a
+// lookup while the provider is briefly down — can still be served instead
+// of failing the page outright.
+const WEATHER_UA = "ShowFund/1.0 (ticket-and-fundraising-website)";
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function fetchJsonWithRetry(url: string, label: string): Promise<unknown> {
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await sleep(attempt === 1 ? 600 : 2000);
+    try {
+      const res = await fetch(url, { headers: { "User-Agent": WEATHER_UA, Accept: "application/json" } });
+      if (res.ok) return (await res.json()) as unknown;
+      lastError = new Error(`${label} answered ${res.status}`);
+      if (res.status !== 429 && res.status < 500) break;
+    } catch (e) {
+      lastError = e instanceof Error ? e : new Error(String(e));
+    }
+  }
+  throw lastError ?? new Error(`${label} didn't answer`);
+}
+type WeatherCacheEntry = { at: number; value: { locationName: string; country: string; asOf: string; eventInRange: boolean; days: { date: string; condition: string; highC: number | null; lowC: number | null; precipChancePct: number | null }[] } };
+const weatherCache = new Map<string, WeatherCacheEntry>();
+const WEATHER_CACHE_MS = 30 * 60_000;
+
 const fxOut = z.object({
   base: z.string(),
   sourceDate: z.string(),
@@ -726,6 +755,17 @@ async function nominatimFetch(path: string): Promise<unknown> {
 // ---------- actions ----------
 
 export const Actions = {
+  getEvent: defineAction({
+    description:
+      "Gets one event in full: ticket tiers with sold/remaining counts, money taken, fee and check-in-ready details. The event page uses this single fetch — it used to read the whole cached events list, so right after creating an event it could render 'That event could not be found' from the stale list before the refetch landed.",
+    request: z.object({ id: z.number().int().positive() }),
+    response: z.object({ event: eventOut.nullable() }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      return { event: await loadEvent(db, args.id) };
+    },
+  }),
+
   listEvents: defineAction({
     description:
       "Lists events with their ticket tiers, tickets sold and money taken, soonest first. Optional search text and category filter.",
@@ -1432,13 +1472,19 @@ export const Actions = {
     }),
     async handler(ctx, args) {
       void ctx;
-      const geoRes = await fetch(
-        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(args.city)}&count=1&language=en&format=json`,
-      );
-      if (!geoRes.ok) {
+      const cacheKey = `${args.city.toLowerCase()}|${args.eventDate}`;
+      const cached = weatherCache.get(cacheKey);
+      if (cached && Date.now() - cached.at < WEATHER_CACHE_MS) return cached.value;
+      let geo: GeoResult;
+      try {
+        geo = (await fetchJsonWithRetry(
+          `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(args.city)}&count=1&language=en&format=json`,
+          "The weather service",
+        )) as GeoResult;
+      } catch {
+        if (cached) return cached.value;
         throw new Error("The weather service didn't answer — try again in a moment.");
       }
-      const geo = (await geoRes.json()) as GeoResult;
       const place = geo.results?.[0];
       if (!place) {
         throw new Error(
@@ -1451,13 +1497,16 @@ export const Actions = {
       const eventInRange = args.eventDate <= maxEnd;
       const end =
         args.eventDate < start ? start : eventInRange ? args.eventDate : maxEnd;
-      const fcRes = await fetch(
-        `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&start_date=${start}&end_date=${end}`,
-      );
-      if (!fcRes.ok) {
+      let fc: ForecastResult;
+      try {
+        fc = (await fetchJsonWithRetry(
+          `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&start_date=${start}&end_date=${end}`,
+          "The forecast service",
+        )) as ForecastResult;
+      } catch {
+        if (cached) return cached.value;
         throw new Error("The forecast didn't load — try again in a moment.");
       }
-      const fc = (await fcRes.json()) as ForecastResult;
       const daily = fc.daily;
       const days = (daily?.time ?? []).map((date, i) => ({
         date,
@@ -1466,13 +1515,15 @@ export const Actions = {
         lowC: daily?.temperature_2m_min[i] ?? null,
         precipChancePct: daily?.precipitation_probability_max[i] ?? null,
       }));
-      return {
+      const value = {
         locationName: place.name,
         country: place.country ?? "",
         asOf: new Date().toISOString(),
         eventInRange,
         days,
       };
+      weatherCache.set(cacheKey, { at: Date.now(), value });
+      return value;
     },
   }),
 

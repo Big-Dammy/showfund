@@ -2,6 +2,13 @@
 // Do not edit by hand — run `bun run gen:fields` after changing a
 // request schema in server/src/actions.ts.
 export const FIELDS = {
+  "getEvent": {
+    "id": {
+      "max": 9007199254740991,
+      "type": "number",
+      "required": true
+    }
+  },
   "listEvents": {
     "query": {
       "maxLength": 120

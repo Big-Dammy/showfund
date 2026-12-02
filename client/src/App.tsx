@@ -3670,11 +3670,18 @@ function EventDetail({
   onPrint: (node: ReactNode) => void;
 }) {
   void onPrint;
-  const events = useQuery({
-    queryKey: ["events", { query: "", category: "" }],
-    queryFn: () => api.listEvents({ query: "", category: "" }),
+  // Single-event fetch (getEvent), not the cached events list: the list
+  // snapshot from before the event was created does not contain it, and
+  // rendering "could not be found" from that stale snapshot was the
+  // post-create redirect bug. isPending is the only loading state, so
+  // "could not be found" only shows after the fetch has settled.
+  const queryClient = useQueryClient();
+  const eventQuery = useQuery({
+    queryKey: ["event", id],
+    queryFn: () => api.getEvent({ id }),
+    refetchOnMount: "always",
   });
-  const event = events.data?.events.find((e) => e.id === id);
+  const event = eventQuery.data?.event;
   const viewedRef = useRef(0);
   useEffect(() => {
     if (viewedRef.current === id) return;
@@ -3708,11 +3715,21 @@ function EventDetail({
         holderNames: ticketName.trim() ? [ticketName.trim()] : [],
       });
     },
-    onSuccess: (d) => onBought(d.orderId, d.tickets),
+    onSuccess: (d) => {
+      // A purchase changes the dashboard totals, the event's sold counts
+      // and the leaderboards — drop those cached snapshots now so the
+      // dashboard the buyer visits next is computed fresh, not from the
+      // pre-purchase cache.
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["events"] });
+      queryClient.invalidateQueries({ queryKey: ["event", id] });
+      queryClient.invalidateQueries({ queryKey: ["leaderboards"] });
+      onBought(d.orderId, d.tickets);
+    },
     onError: (e) => setFormError(e.message),
   });
 
-  if (events.isPending) return <p className="mt-10 text-[var(--dim)]">Loading…</p>;
+  if (eventQuery.isPending) return <p className="mt-10 text-[var(--dim)]">Loading…</p>;
   if (!event) {
     return (
       <div className="mt-10">
@@ -5194,6 +5211,7 @@ function CreateEventForm({
   const [feeCardPayment, setFeeCardPayment] = useState<CardPaymentState>(emptyCardPayment());
   const [feeCardSubmitted, setFeeCardSubmitted] = useState(false);
   const [formError, setFormError] = useState("");
+  const queryClient = useQueryClient();
 
   const create = useMutation({
     mutationFn: async () =>
@@ -5223,7 +5241,13 @@ function CreateEventForm({
               }))
             : [],
       }),
-    onSuccess: (d) => onDone(d.id),
+    onSuccess: (d) => {
+      // Drop the cached events list before navigating: the event page
+      // must not render from the pre-create snapshot.
+      queryClient.invalidateQueries({ queryKey: ["events"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      onDone(d.id);
+    },
     onError: (e) => setFormError(e.message),
   });
 
@@ -7409,6 +7433,8 @@ function OrganiserDashboardView({ account, onNeedAccount }: { account: AccountIt
     queryKey: ["organiser-dashboard", byAccount ? account.id : submitted],
     queryFn: () => api.organiserDashboard(byAccount ? { accountId: account.id } : { organiserName: submitted }),
     enabled: byAccount || submitted.length > 0,
+    refetchOnMount: "always",
+    refetchInterval: 15_000,
   });
   const list = dash.data?.campaigns ?? [];
   return (
@@ -7485,6 +7511,12 @@ function EventsDashboardView({ account, onNeedAccount, onOpen }: { account: Acco
     queryKey: ["dashboard", byAccount ? `acct-${account.id}` : submitted],
     queryFn: () => api.promoterDashboard(byAccount ? { accountId: account.id } : { promoterName: submitted }),
     enabled: byAccount || submitted.length > 0,
+    // Sales change the totals: always refetch when the dashboard is
+    // opened (never show the pre-purchase snapshot) and poll every
+    // 15 seconds while it stays open, like the leaderboards do — so a
+    // purchase or a door check-in shows up without a manual refresh.
+    refetchOnMount: "always",
+    refetchInterval: 15_000,
   });
   const promote = useMutation({
     mutationFn: async (v: { eventId: number; promoted: boolean }) => await api.promoteEvent({ eventId: v.eventId, accountId: account?.id ?? 0, promoted: v.promoted }),
