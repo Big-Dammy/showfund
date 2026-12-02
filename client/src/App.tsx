@@ -354,27 +354,6 @@ export function App() {
             onCreateContest={startVote}
           />
         </div>
-        <nav aria-label="Main pages" className="mx-auto hidden max-w-6xl items-center gap-1 px-4 pb-3 md:flex">
-          {([
-            { tab: "home", label: "Home" },
-            { tab: "events", label: "Events" },
-            { tab: "fundraisers", label: "Fundraisers" },
-            { tab: "voting", label: "Voting" },
-            { tab: "leaderboards", label: "Leaderboards" },
-            { tab: "tools", label: "Planner tools" },
-            { tab: "faq", label: "Help" },
-          ] as const).map(({ tab: t, label }) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => goTab(t)}
-              aria-current={tab === t && route.name === "home" ? "page" : undefined}
-              className={`rounded-full px-3.5 py-1.5 text-sm font-bold ${tab === t && route.name === "home" ? "bg-[var(--ink)] text-[var(--on-ink)]" : "text-[var(--dim)] hover:bg-[var(--surface-alt)] hover:text-[var(--text)]"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
       </header>
 
       {/* All sections live in this side panel, called out by the Sections
