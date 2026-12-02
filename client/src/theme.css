@@ -1,0 +1,643 @@
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 26px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 42px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+  --font-display: "Bricolage Grotesque", "Archivo", system-ui, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: #f6f4f0;
+  --bg-grad: radial-gradient(1200px 500px at 85% -80px, rgba(230, 59, 33, 0.07), transparent 60%),
+    radial-gradient(900px 420px at -10% 120px, rgba(233, 161, 59, 0.08), transparent 55%),
+    #f6f4f0;
+  --surface: #ffffff;
+  --surface-alt: #efece6;
+  --surface-raised: #ffffff;
+  --text: #16130f;
+  --dim: #6e655c;
+  --border: #e6dfd3;
+  --border-strong: #d8cfbf;
+  --accent: #e63b21;
+  --accent-deep: #c22a12;
+  --accent-ink: #ffffff;
+  --accent-soft: #fdeee9;
+  --gold: #dd8f1c;
+  --gold-bright: #f0b04a;
+  --gold-soft: #fdf3e0;
+  --green: #178a52;
+  --green-soft: #e2f3e9;
+  --red-soft: #fdeae7;
+  --ink: #16130f;
+  --ink-2: #221d17;
+  --on-ink: #faf6ef;
+  --on-ink-dim: #b8ab9a;
+  --radius: 18px;
+  --shadow-card: 0 1px 2px rgba(22, 19, 15, 0.05), 0 8px 24px -12px rgba(22, 19, 15, 0.12);
+  --shadow-lift: 0 2px 4px rgba(22, 19, 15, 0.06), 0 20px 44px -16px rgba(22, 19, 15, 0.22);
+  --shadow-pop: 0 12px 32px -10px rgba(230, 59, 33, 0.45);
+  --shadow-gold: 0 12px 32px -10px rgba(221, 143, 28, 0.5);
+  --grad-accent: linear-gradient(135deg, #ff5a36 0%, #e63b21 52%, #c22a12 100%);
+  --grad-gold: linear-gradient(135deg, #f7c05e 0%, #e9a13b 55%, #dd8f1c 100%);
+  --grad-ink: linear-gradient(155deg, #2a231b 0%, #16130f 58%, #100d0a 100%);
+  --grad-progress: linear-gradient(90deg, #f7c05e, #e9a13b 60%, #dd8f1c);
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface-alt);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #100e0b;
+    --bg-grad: radial-gradient(1200px 500px at 85% -80px, rgba(255, 90, 54, 0.1), transparent 60%),
+      radial-gradient(900px 420px at -10% 120px, rgba(240, 176, 74, 0.07), transparent 55%),
+      #100e0b;
+    --surface: #1c1915;
+    --surface-alt: #26221c;
+    --surface-raised: #211e19;
+    --text: #faf6ef;
+    --dim: #ada194;
+    --border: #332d25;
+    --border-strong: #453d31;
+    --accent: #ff5a36;
+    --accent-deep: #ff7a5c;
+    --accent-ink: #1b140e;
+    --accent-soft: #3a1d14;
+    --gold: #f0b04a;
+    --gold-bright: #f7c05e;
+    --gold-soft: #33270f;
+    --green: #4cc084;
+    --green-soft: #14301f;
+    --red-soft: #3a1710;
+    --ink: #0b0908;
+    --ink-2: #171310;
+    --on-ink: #faf6ef;
+    --on-ink-dim: #a99a86;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 28px -12px rgba(0, 0, 0, 0.55);
+    --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.45), 0 24px 48px -16px rgba(0, 0, 0, 0.65);
+    --shadow-pop: 0 12px 32px -10px rgba(255, 90, 54, 0.4);
+  }
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--bg-grad);
+  background-color: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--accent);
+  color: #fff;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+/* ---- premium primitives ---- */
+
+.btn-accent {
+  background: var(--grad-accent);
+  color: #fff;
+  box-shadow: var(--shadow-pop), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+.btn-accent:hover { filter: brightness(1.06); transform: translateY(-1px); }
+.btn-accent:active { transform: translateY(0); }
+
+.btn-gold {
+  background: var(--grad-gold);
+  color: #1b140e;
+  box-shadow: var(--shadow-gold), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+.btn-gold:hover { filter: brightness(1.05); transform: translateY(-1px); }
+.btn-gold:active { transform: translateY(0); }
+
+.btn-ink {
+  background: var(--ink);
+  color: var(--on-ink);
+  box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+.btn-ink:hover { filter: brightness(1.25); transform: translateY(-1px); }
+
+/* Apple Wallet button — Apple's own black pill treatment. */
+.btn-wallet {
+  background: #000;
+  color: #fff;
+  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+.btn-wallet:hover { filter: brightness(1.35); transform: translateY(-1px); }
+.btn-wallet:active { transform: translateY(0); }
+.btn-wallet:disabled { opacity: 0.55; transform: none; }
+
+.wallet-pass {
+  background: linear-gradient(155deg, #2a231b 0%, #16130f 58%, #0b0908 100%);
+  color: #faf6ef;
+  box-shadow: var(--shadow-lift);
+}
+
+.card-elev {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+}
+.card-hover {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+}
+.card-hover:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-lift);
+  border-color: var(--border-strong);
+}
+.card-hover:hover .card-img {
+  transform: scale(1.05);
+}
+.card-img {
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.glass-bar {
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+}
+
+/* ---- cinematic welcome hero (home page masthead) ---- */
+/* Frosted-glass surfaces that float over the full-bleed scenic photo:
+   translucent white, blurred backdrop, hairline light border. */
+.glass-card {
+  background: rgba(255, 255, 255, 0.13);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(16px) saturate(1.5);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  box-shadow: 0 18px 40px -18px rgba(5, 4, 10, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.glass-chip {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #fff;
+  backdrop-filter: blur(10px) saturate(1.4);
+  -webkit-backdrop-filter: blur(10px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: background 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
+}
+.glass-chip:hover { background: rgba(255, 255, 255, 0.26); transform: translateY(-1px); }
+.glass-chip-on {
+  background: #fff;
+  border-color: #fff;
+  color: #16130f;
+  box-shadow: 0 10px 24px -10px rgba(5, 4, 10, 0.5);
+}
+.glass-chip-on:hover { background: #fff; }
+
+/* White pill action button, as used on the glass spotlight cards. */
+.btn-white {
+  background: #fff;
+  color: #16130f;
+  box-shadow: 0 10px 24px -10px rgba(5, 4, 10, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+.btn-white:hover { filter: brightness(0.96); transform: translateY(-1px); }
+.btn-white:active { transform: translateY(0); }
+
+/* Cinematic shade for the welcome hero: deep at the left and foot so the
+   greeting and chips stay readable over the sunset photo, clear at the
+   top-right where the sky is. */
+.hero-shade-cine {
+  background:
+    linear-gradient(to top, rgba(8, 6, 14, 0.88) 0%, rgba(8, 6, 14, 0.42) 46%, rgba(8, 6, 14, 0.1) 74%, rgba(8, 6, 14, 0.18) 100%),
+    linear-gradient(96deg, rgba(8, 6, 14, 0.66) 0%, rgba(8, 6, 14, 0.28) 52%, transparent 82%);
+}
+
+.hero-shade {
+  background: linear-gradient(to top, rgba(10, 8, 6, 0.92) 0%, rgba(10, 8, 6, 0.55) 42%, rgba(10, 8, 6, 0.08) 72%, transparent 100%);
+}
+.hero-shade-side {
+  background: linear-gradient(100deg, rgba(10, 8, 6, 0.88) 0%, rgba(10, 8, 6, 0.45) 55%, transparent 85%);
+}
+
+.dot-grid {
+  background-image: radial-gradient(rgba(250, 246, 239, 0.16) 1.2px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+
+.progress-track {
+  background: color-mix(in srgb, var(--border) 75%, transparent);
+  box-shadow: inset 0 1px 2px rgba(22, 19, 15, 0.12);
+}
+.progress-fill {
+  background: var(--grad-progress);
+  box-shadow: 0 2px 10px -2px rgba(221, 143, 28, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pill-nav {
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+/* Side sections panel: called out from the left by the header Sections
+   button; backdrop fades in while the panel slides in. */
+@keyframes sf-sections-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+@keyframes sf-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.sections-panel {
+  animation: sf-sections-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.sections-backdrop {
+  animation: sf-backdrop-in 0.22s ease both;
+}
+/* Floating help panel: rises in from the corner button. */
+@keyframes sf-help-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.help-panel {
+  animation: sf-help-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: bottom right;
+}
+
+/* Floating help button: icon-only medallion. A soft halo ring expands and
+   fades behind it on a slow loop, and the button itself drifts up and
+   down a few pixels so it feels alive without shouting. The shine sweep
+   reuses the landing motion-shine treatment. */
+@keyframes sf-fab-ring {
+  0% { transform: scale(1); opacity: 0.55; }
+  70% { transform: scale(1.55); opacity: 0; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+.help-fab {
+  animation: sf-float-y 5.5s ease-in-out infinite;
+  --float-rot: 0deg;
+}
+.help-fab-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 2px solid var(--accent);
+  animation: sf-fab-ring 2.8s ease-out infinite;
+  pointer-events: none;
+}
+
+.chip-btn {
+  transition: all 0.16s ease;
+}
+.chip-btn:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+
+.field {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.field:focus, .field:focus-visible {
+  outline: none;
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+/* Ticket stub perforation: dashed tear line + punched notches */
+.stub-edge {
+  background-image: linear-gradient(
+    to right,
+    var(--dim) 45%,
+    transparent 45%
+  );
+  background-size: 10px 1.5px;
+  background-repeat: repeat-x;
+  background-position: center;
+  height: 1.5px;
+  opacity: 0.55;
+}
+
+.qr-frame {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 8px;
+  box-shadow: var(--shadow-card);
+  line-height: 0;
+}
+
+/* The global search has its own clear button; hide the browser's native
+   one so the field doesn't show two ✕ marks. */
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* Phone tap targets: at least 32px tall. */
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2rem;
+  }
+  input, select, textarea {
+    font-family: inherit;
+  }
+  button { cursor: pointer; }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* ---- venue maps (Meta map control) ---- */
+/* Numbered pins rendered by the map control for place lists. */
+.pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--on-ink);
+  border: 2px solid #fff;
+  box-shadow: 0 4px 12px rgba(22, 19, 15, 0.35);
+  font-size: 12px;
+  font-weight: 800;
+}
+.pin--on {
+  background: var(--accent);
+  color: #fff;
+  width: 34px;
+  height: 34px;
+  font-size: 14px;
+}
+.map-wrap {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+}
+.map-wrap > div { width: 100%; height: 100%; }
+.map-selected {
+  border-color: var(--accent) !important;
+  background: var(--accent-soft) !important;
+}
+
+/* Live-rates indicator: a soft pulse on the "Live rates" dot in the
+   currency converter while it auto-refreshes. */
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
+}
+.pulse-dot {
+  animation: pulse-dot 1.6s ease-in-out infinite;
+}
+
+/* ---- landing motion graphics ---- */
+/* Purposeful, stage-like motion for the landing hero only: a slow
+   cinematic push-in on the photo, drifting stage lights, a floating
+   ticket, live equaliser bars, a scrolling ticker and a QR scan line.
+   Everything here is disabled under prefers-reduced-motion below. */
+
+@keyframes sf-kenburns {
+  from { transform: scale(1) translateY(0); }
+  to { transform: scale(1.09) translateY(-1.5%); }
+}
+.motion-hero-img {
+  animation: sf-kenburns 26s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes sf-drift {
+  from { background-position: 0 0; }
+  to { background-position: 36px 18px; }
+}
+.motion-drift {
+  animation: sf-drift 14s linear infinite;
+}
+
+@keyframes sf-float-y {
+  0%, 100% { transform: translateY(0) rotate(var(--float-rot, -4deg)); }
+  50% { transform: translateY(-12px) rotate(var(--float-rot, -4deg)); }
+}
+.motion-float {
+  animation: sf-float-y 6s ease-in-out infinite;
+  will-change: transform;
+}
+.motion-float-delay {
+  animation: sf-float-y 7.5s ease-in-out 1.2s infinite;
+  --float-rot: 5deg;
+}
+
+@keyframes sf-beam {
+  0%, 100% { opacity: 0.35; transform: rotate(-14deg) translateX(-6%); }
+  50% { opacity: 0.75; transform: rotate(-6deg) translateX(10%); }
+}
+@keyframes sf-beam-alt {
+  0%, 100% { opacity: 0.6; transform: rotate(13deg) translateX(8%); }
+  50% { opacity: 0.3; transform: rotate(5deg) translateX(-8%); }
+}
+.motion-beam {
+  position: absolute;
+  top: -30%;
+  width: 180px;
+  height: 160%;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(247, 192, 94, 0.22), rgba(247, 192, 94, 0.05) 55%, transparent 80%);
+  clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+  filter: blur(2px);
+  animation: sf-beam 9s ease-in-out infinite;
+}
+.motion-beam-alt {
+  background: linear-gradient(to bottom, rgba(255, 90, 54, 0.2), rgba(255, 90, 54, 0.04) 55%, transparent 80%);
+  animation-name: sf-beam-alt;
+  animation-duration: 11s;
+}
+
+@keyframes sf-orb {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(18px, -14px) scale(1.12); }
+}
+.motion-orb {
+  position: absolute;
+  border-radius: 999px;
+  pointer-events: none;
+  filter: blur(28px);
+  animation: sf-orb 10s ease-in-out infinite;
+}
+
+@keyframes sf-eq {
+  0%, 100% { transform: scaleY(0.35); }
+  30% { transform: scaleY(1); }
+  55% { transform: scaleY(0.55); }
+  75% { transform: scaleY(0.9); }
+}
+.motion-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 18px;
+}
+.motion-eq > span {
+  display: block;
+  width: 4px;
+  height: 100%;
+  border-radius: 999px;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: sf-eq 1.15s ease-in-out infinite;
+}
+.motion-eq > span:nth-child(2) { animation-delay: 0.18s; animation-duration: 0.95s; }
+.motion-eq > span:nth-child(3) { animation-delay: 0.36s; animation-duration: 1.3s; }
+.motion-eq > span:nth-child(4) { animation-delay: 0.1s; animation-duration: 1.05s; }
+.motion-eq > span:nth-child(5) { animation-delay: 0.48s; animation-duration: 1.2s; }
+
+@keyframes sf-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.motion-marquee {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent);
+  mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent);
+}
+.motion-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: sf-marquee 30s linear infinite;
+}
+.motion-marquee:hover .motion-marquee-track { animation-play-state: paused; }
+
+@keyframes sf-scan {
+  0%, 100% { top: 8%; opacity: 0; }
+  12% { opacity: 1; }
+  50% { top: 86%; opacity: 1; }
+  62% { opacity: 0; }
+}
+.motion-scanline {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 10px 2px rgba(230, 59, 33, 0.55);
+  animation: sf-scan 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes sf-reveal {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.motion-reveal {
+  animation: sf-reveal 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.motion-reveal-1 { animation-delay: 0.08s; }
+.motion-reveal-2 { animation-delay: 0.18s; }
+.motion-reveal-3 { animation-delay: 0.3s; }
+.motion-reveal-4 { animation-delay: 0.44s; }
+
+@keyframes sf-card-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.motion-card-in {
+  animation: sf-card-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes sf-shine {
+  from { transform: translateX(-130%) skewX(-18deg); }
+  to { transform: translateX(240%) skewX(-18deg); }
+}
+.motion-shine {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.motion-shine::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 45%;
+  background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: sf-shine 3.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes sf-spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.motion-spin-slow {
+  animation: sf-spin-slow 22s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-hover, .card-img, .btn-accent, .btn-gold, .btn-ink, .btn-white, .glass-chip, .progress-fill {
+    transition: none;
+  }
+  .glass-chip:hover { transform: none; }
+  .pulse-dot,
+  .help-fab,
+  .help-fab-ring,
+  .motion-hero-img,
+  .motion-drift,
+  .motion-float,
+  .motion-float-delay,
+  .motion-beam,
+  .motion-orb,
+  .motion-eq > span,
+  .motion-marquee-track,
+  .motion-scanline,
+  .motion-spin-slow { animation: none; }
+  .sections-panel, .sections-backdrop { animation: none; }
+  .help-panel { animation: none; }
+  .motion-reveal, .motion-card-in { animation: none; opacity: 1; transform: none; }
+  .motion-shine::after { animation: none; display: none; }
+  .card-hover:hover { transform: none; }
+  .card-hover:hover .card-img { transform: none; }
+}
+
+/* Print: only the print root (a receipt or a ticket) goes on paper. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #print-root,
+  #print-root * {
+    visibility: visible;
+  }
+  #print-root {
+    position: absolute;
+    inset: 0;
+    display: block !important;
+    padding: 24px;
+    background: #ffffff;
+    color: #1b140e;
+  }
+}

@@ -1,0 +1,7 @@
+node_modules/
+client/dist/
+*.tsbuildinfo
+.env
+.env.local
+server/.tsbuildinfo*
+client/.tsbuildinfo*

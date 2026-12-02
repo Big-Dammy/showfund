@@ -1,0 +1,32 @@
+# render.yaml — Render deployment for ShowFund (standalone port).
+# Use this file when THIS folder (app/) is the root of the GitHub repo.
+# If the repo root is the parent showfund-hosting/ folder instead, use
+# the render.yaml there (it is identical apart from rootDir: app).
+#
+# Free plan notes: the service sleeps after ~15 min idle and the first
+# visit afterwards takes ~30–60 s to wake. The database lives in Neon,
+# not on Render, so redeploys never wipe listings, tickets or votes.
+services:
+  - type: web
+    name: showfund
+    runtime: bun
+    plan: free
+    buildCommand: bun install && bun run build
+    startCommand: bun run start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Neon pooled Postgres connection string — paste from the Neon
+      # dashboard; stored by Render as a secret, never in code.
+      - key: DATABASE_URL
+        sync: false
+      # NEW admin password for admin@showfund.test on the live site.
+      # Set it in the Render dashboard; never reuse the Muse test-build
+      # password. It is hashed with scrypt before it is stored.
+      - key: ADMIN_PASSWORD
+        sync: false
+      # Per-deployment salt for PIN/password hashing. Let Render generate
+      # it once and never change it afterwards (changing it invalidates
+      # every stored PIN hash, so everyone would have to re-register).
+      - key: AUTH_SALT
+        generateValue: true
