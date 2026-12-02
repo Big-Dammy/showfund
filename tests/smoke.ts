@@ -75,10 +75,30 @@ const reg = await call("registerAccount", {
   pin: "2468",
   roles: ["promoter", "organiser"],
   payoutDetails: "",
+  agreedToTerms: true,
 });
 const account = reg.account as AnyArgs;
 ok("registerAccount returns unified account", account.email === "promoter@example.com" && (account.roles as string[]).length === 2, account);
 const accountId = account.id as number;
+
+// Terms agreement is required server-side: no flag, or false, refuses.
+const noTerms = await callErr("registerAccount", {
+  displayName: "No Terms",
+  email: "no-terms@example.com",
+  pin: "2468",
+  roles: ["promoter"],
+  payoutDetails: "",
+});
+ok("registerAccount without agreedToTerms is refused", noTerms.includes("Terms and Conditions"), noTerms);
+const falseTerms = await callErr("registerAccount", {
+  displayName: "False Terms",
+  email: "false-terms@example.com",
+  pin: "2468",
+  roles: ["promoter"],
+  payoutDetails: "",
+  agreedToTerms: false,
+});
+ok("registerAccount with agreedToTerms false is refused", falseTerms.includes("Terms and Conditions"), falseTerms);
 
 const login = await call("loginAccount", { email: "promoter@example.com", pin: "2468" });
 ok("loginAccount with scrypt-hashed PIN", (login.account as AnyArgs).id === accountId);
@@ -152,6 +172,7 @@ const reg2 = await call("registerAccount", {
   pin: "1357",
   roles: ["promoter"],
   payoutDetails: "",
+  agreedToTerms: true,
 });
 const accountId2 = (reg2.account as AnyArgs).id as number;
 const ev2 = await call("createEvent", {

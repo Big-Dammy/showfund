@@ -856,7 +856,7 @@ export function App() {
         )}
         {route.name === "home" && tab === "tools" && <PlannerTools />}
         {route.name === "home" && tab === "account" && (
-          <AccountHome account={account} pendingFlow={pendingFlow} onAccountChange={updateAccount} onGoDashboard={() => goTab("dashboard")} onFlowReady={(flow) => { setPendingFlow(null); if (flow === "createEvent") setRoute({ name: "createEvent", mode: "ticketed" }); else if (flow === "createEventPublicity") setRoute({ name: "createEvent", mode: "publicity" }); else if (flow === "createContest") setRoute({ name: "createContest" }); else setRoute({ name: "createCampaign" }); }} onStartFlow={(flow) => { if (flow === "createEvent" || flow === "createEventPublicity") startSellTickets(flow === "createEventPublicity" ? "publicity" : "ticketed"); else if (flow === "createContest") startVote(); else startFundraiser(); }} />
+          <AccountHome account={account} pendingFlow={pendingFlow} onAccountChange={updateAccount} onGoDashboard={() => goTab("dashboard")} onGoTerms={() => goTab("terms")} onFlowReady={(flow) => { setPendingFlow(null); if (flow === "createEvent") setRoute({ name: "createEvent", mode: "ticketed" }); else if (flow === "createEventPublicity") setRoute({ name: "createEvent", mode: "publicity" }); else if (flow === "createContest") setRoute({ name: "createContest" }); else setRoute({ name: "createCampaign" }); }} onStartFlow={(flow) => { if (flow === "createEvent" || flow === "createEventPublicity") startSellTickets(flow === "createEventPublicity" ? "publicity" : "ticketed"); else if (flow === "createContest") startVote(); else startFundraiser(); }} />
         )}
           </>
         )}
@@ -3060,14 +3060,34 @@ function MotionTicker() {
   );
 }
 
-function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onFlowReady, onStartFlow }: { account: AccountItem | null; pendingFlow: "createEvent" | "createEventPublicity" | "createCampaign" | "createContest" | null; onAccountChange: (a: AccountItem | null) => void; onGoDashboard: () => void; onFlowReady: (flow: "createEvent" | "createEventPublicity" | "createCampaign" | "createContest") => void; onStartFlow: (flow: "createEvent" | "createEventPublicity" | "createCampaign" | "createContest") => void }) {
+function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onGoTerms, onFlowReady, onStartFlow }: { account: AccountItem | null; pendingFlow: "createEvent" | "createEventPublicity" | "createCampaign" | "createContest" | null; onAccountChange: (a: AccountItem | null) => void; onGoDashboard: () => void; onGoTerms: () => void; onFlowReady: (flow: "createEvent" | "createEventPublicity" | "createCampaign" | "createContest") => void; onStartFlow: (flow: "createEvent" | "createEventPublicity" | "createCampaign" | "createContest") => void }) {
   const wantedRole = pendingFlow === "createCampaign" || pendingFlow === "createContest" ? "organiser" as const : pendingFlow === "createEvent" || pendingFlow === "createEventPublicity" ? "promoter" as const : null;
+  // The sign-up draft is saved to sessionStorage (name, email, payout
+  // note, role choices, agreement — never the PIN) so that tapping the
+  // "Terms and Conditions" link, which navigates to the /terms page and
+  // unmounts this form, doesn't lose what the person already typed.
+  // Coming back restores it; a successful registration clears it.
+  const REGISTER_DRAFT_KEY = "showfund_register_draft";
+  const readRegisterDraft = (): { displayName: string; email: string; payout: string; wantSell: boolean; wantRaise: boolean; agreedToTerms: boolean } => {
+    try {
+      const raw = sessionStorage.getItem(REGISTER_DRAFT_KEY);
+      if (!raw) return { displayName: "", email: "", payout: "", wantSell: wantedRole !== "organiser", wantRaise: wantedRole === "organiser", agreedToTerms: false };
+      const d = JSON.parse(raw) as Partial<{ displayName: string; email: string; payout: string; wantSell: boolean; wantRaise: boolean; agreedToTerms: boolean }>;
+      return { displayName: typeof d.displayName === "string" ? d.displayName : "", email: typeof d.email === "string" ? d.email : "", payout: typeof d.payout === "string" ? d.payout : "", wantSell: typeof d.wantSell === "boolean" ? d.wantSell : wantedRole !== "organiser", wantRaise: typeof d.wantRaise === "boolean" ? d.wantRaise : wantedRole === "organiser", agreedToTerms: d.agreedToTerms === true };
+    } catch {
+      return { displayName: "", email: "", payout: "", wantSell: wantedRole !== "organiser", wantRaise: wantedRole === "organiser", agreedToTerms: false };
+    }
+  };
+  const [registerDraft] = useState(readRegisterDraft);
   const [mode, setMode] = useState<"login" | "register">("register");
-  const [displayName, setDisplayName] = useState("");
-  const [email, setEmail] = useState("");
+  const [displayName, setDisplayName] = useState(registerDraft.displayName);
+  const [email, setEmail] = useState(registerDraft.email);
   // Sign-up asks what they want to do — sell tickets, raise funds, or both.
-  const [wantSell, setWantSell] = useState(wantedRole !== "organiser");
-  const [wantRaise, setWantRaise] = useState(wantedRole === "organiser");
+  const [wantSell, setWantSell] = useState(registerDraft.wantSell);
+  const [wantRaise, setWantRaise] = useState(registerDraft.wantRaise);
+  // "I agree to the Terms and Conditions" — required before an account
+  // can be created, client-side and server-side.
+  const [agreedToTerms, setAgreedToTerms] = useState(registerDraft.agreedToTerms);
   useEffect(() => {
     if (wantedRole === "promoter") { setWantSell(true); }
     if (wantedRole === "organiser") { setWantRaise(true); }
@@ -3079,13 +3099,24 @@ function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onF
     return out;
   };
   const afterAuth = (a: AccountItem) => {
+    try { sessionStorage.removeItem(REGISTER_DRAFT_KEY); } catch { /* ignore */ }
     onAccountChange(a); setError("");
     if (pendingFlow && canDo(a, (pendingFlow === "createEvent" || pendingFlow === "createEventPublicity") ? "promoter" : "organiser")) {
       onFlowReady(pendingFlow);
     }
   };
   const [pin, setPin] = useState("");
-  const [payout, setPayout] = useState("");
+  const [payout, setPayout] = useState(registerDraft.payout);
+  // Keep the sign-up draft saved while the person types, so a trip to
+  // the Terms page doesn't lose it (see above).
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(REGISTER_DRAFT_KEY, JSON.stringify({ displayName, email, payout, wantSell, wantRaise, agreedToTerms }));
+    } catch {
+      // Storage unavailable (private mode, etc.) — the form still works,
+      // the draft just won't survive a trip to the Terms page.
+    }
+  }, [displayName, email, payout, wantSell, wantRaise, agreedToTerms]);
   const [error, setError] = useState("");
   const [payoutDraft, setPayoutDraft] = useState(account?.payoutDetails ?? "");
   const [payoutSaved, setPayoutSaved] = useState(false);
@@ -3096,7 +3127,7 @@ function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onF
   useEffect(() => { setSetSell(canDo(account, "promoter")); setSetRaise(canDo(account, "organiser")); }, [account]);
 
   const register = useMutation({
-    mutationFn: async () => await api.registerAccount({ displayName: displayName.trim(), email: email.trim(), roles: chosenRoles(), pin: pin.trim(), payoutDetails: payout.trim() }),
+    mutationFn: async () => await api.registerAccount({ displayName: displayName.trim(), email: email.trim(), roles: chosenRoles(), pin: pin.trim(), payoutDetails: payout.trim(), agreedToTerms }),
     onSuccess: (d) => afterAuth(d.account),
     onError: (e) => setError(e.message),
   });
@@ -3263,7 +3294,7 @@ function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onF
           <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); setError(""); }} className={`rounded-full px-4 py-2.5 font-display text-sm font-bold ${mode === m ? "btn-ink" : "border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]"}`}>{m === "register" ? "Create account" : "Sign in"}</button>
         ))}
       </div>
-      <form className="card-elev mt-4 rounded-[26px] p-6 shadow-[var(--shadow-lift)] sm:p-8" onSubmit={(e) => { e.preventDefault(); setError(""); if (mode === "register") { if (!displayName.trim() || !email.trim() || !/^\d{4,6}$/.test(pin.trim())) { setError("Add your name, email and a 4–6 digit PIN."); return; } if (!wantSell && !wantRaise) { setError("Pick at least one — sell tickets, raise funds, or both. You can change it later."); return; } register.mutate(); } else { if (!email.trim() || !pin.trim()) { setError("Add your email and PIN."); return; } login.mutate(); } }}>
+      <form className="card-elev mt-4 rounded-[26px] p-6 shadow-[var(--shadow-lift)] sm:p-8" onSubmit={(e) => { e.preventDefault(); setError(""); if (mode === "register") { if (!displayName.trim() || !email.trim() || !/^\d{4,6}$/.test(pin.trim())) { setError("Add your name, email and a 4–6 digit PIN."); return; } if (!wantSell && !wantRaise) { setError("Pick at least one — sell tickets, raise funds, or both. You can change it later."); return; } if (!agreedToTerms) { setError("Tick the box to agree to the Terms and Conditions before creating your account."); return; } register.mutate(); } else { if (!email.trim() || !pin.trim()) { setError("Add your email and PIN."); return; } login.mutate(); } }}>
         {mode === "register" && (<>
           <label className="grid gap-1 text-sm font-medium">Your name / company name
             <input {...FIELDS.registerAccount.displayName} aria-label="Display name" className="field rounded-xl border border-[var(--border)] bg-[var(--surface-alt)]/60 px-3.5 py-2.5" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="e.g. Tyne Live Promotions" />
@@ -3296,8 +3327,18 @@ function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onF
             <input {...FIELDS.registerAccount.payoutDetails} aria-label="Payout note" className="field rounded-xl border border-[var(--border)] bg-[var(--surface-alt)]/60 px-3.5 py-2.5" value={payout} onChange={(e) => setPayout(e.target.value)} placeholder="e.g. Barclays ····4821 — never a full account number" />
           </label>
         )}
+        {mode === "register" && (
+          <div className="mt-5 flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-alt)]/60 p-4">
+            <input id="agree-terms" type="checkbox" aria-label="I agree to the Terms and Conditions" className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-[var(--accent)]" checked={agreedToTerms} onChange={(e) => setAgreedToTerms(e.target.checked)} />
+            <span className="text-sm leading-relaxed"><label htmlFor="agree-terms" className="cursor-pointer">I agree to the</label>{" "}
+              <button type="button" onClick={onGoTerms} className="font-bold text-[var(--accent)] underline underline-offset-2" aria-label="Read the ShowFund Terms and Conditions">Terms and Conditions</button>
+              . <span className="text-[var(--dim)]">What you've typed so far is kept while you read them.</span>
+            </span>
+          </div>
+        )}
         {error && <p role="alert" className="mt-3 text-sm font-medium text-[var(--accent)]">{error}</p>}
-        <button type="submit" disabled={register.isPending || login.isPending} className="btn-accent mt-5 w-full rounded-full py-3.5 font-display text-base font-bold disabled:opacity-50">{register.isPending || login.isPending ? "Please wait…" : mode === "register" ? "Create my account" : "Sign in"}</button>
+        <button type="submit" disabled={register.isPending || login.isPending || (mode === "register" && !agreedToTerms)} className="btn-accent mt-5 w-full rounded-full py-3.5 font-display text-base font-bold disabled:opacity-50">{register.isPending || login.isPending ? "Please wait…" : mode === "register" ? "Create my account" : "Sign in"}</button>
+        {mode === "register" && !agreedToTerms && <p className="mt-2 text-center text-xs text-[var(--dim)]">Tick the box above to create your account.</p>}
       </form>
     </div>
   );

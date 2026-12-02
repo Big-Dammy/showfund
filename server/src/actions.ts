@@ -2157,10 +2157,17 @@ export const Actions = {
       role: z.enum(["promoter", "organiser"]).optional(),
       pin: z.string().trim().regex(/^\d{4,6}$/, "PIN must be 4 to 6 digits"),
       payoutDetails: z.string().trim().max(300).default(""),
+      // The sign-up form's "I agree to the Terms and Conditions" box.
+      // Required server-side as well as client-side: an account must not
+      // be created without an explicit agreement, even by a direct call.
+      // Default false, so a call that omits the flag is treated as
+      // unticked and gets the same clear refusal.
+      agreedToTerms: z.boolean().default(false),
     }),
     response: z.object({ account: accountOut }),
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
+      if (args.agreedToTerms !== true) throw new Error("Tick the box to agree to the Terms and Conditions before creating your account.");
       const email = args.email.toLowerCase();
       if (email === ADMIN_EMAIL) throw new Error("That email is the admin test account — use Admin sign in below instead of registering.");
       const existing = await db.select().from(schema.accounts).where(eq(schema.accounts.email, email)).limit(1);

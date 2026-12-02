@@ -299,7 +299,8 @@ export const FIELDS = {
     },
     "payoutDetails": {
       "maxLength": 300
-    }
+    },
+    "agreedToTerms": {}
   },
   "updateAccountRoles": {
     "accountId": {
