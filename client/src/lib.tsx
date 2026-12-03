@@ -227,7 +227,7 @@ function wrapText(
  * ticket's real entry code, so the saved image scans at the door exactly
  * like the ticket in the app. On iPhone the download lands in Files; the
  * holder can open it and save it to Photos / favourites for quick access.
- * This is the fallback used until ShowFund's signed Apple .pkpass
+ * This is the fallback used until Ticketzila's signed Apple .pkpass
  * certificate is configured (see getWalletPass).
  */
 export async function downloadWalletPassImage(
@@ -261,9 +261,9 @@ export async function downloadWalletPassImage(
   ctx.fillStyle = "#faf6ef";
   ctx.textBaseline = "alphabetic";
 
-  // Header: ShowFund + tier
+  // Header: Ticketzila + tier
   ctx.font = "700 34px system-ui, -apple-system, sans-serif";
-  ctx.fillText("ShowFund", 56, 92);
+  ctx.fillText("Ticketzila", 56, 92);
   ctx.font = "600 26px system-ui, -apple-system, sans-serif";
   ctx.fillStyle = "#f0b04a";
   const tierW = ctx.measureText(ticket.tierName.toUpperCase()).width;
@@ -326,7 +326,7 @@ export async function downloadWalletPassImage(
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `ShowFund-Ticket-${ticket.code}.png`;
+  a.download = `Ticketzila-Ticket-${ticket.code}.png`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -342,11 +342,11 @@ export function downloadTicketCalendarFile(ticket: WalletTicket): void {
   const ics = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//ShowFund//Ticket//EN",
+    "PRODID:-//Ticketzila//Ticket//EN",
     "BEGIN:VEVENT",
     `UID:${ticket.code}@showfund`,
     `DTSTART:${dt}`,
-    `SUMMARY:${esc(ticket.eventTitle)} — ShowFund ticket`,
+    `SUMMARY:${esc(ticket.eventTitle)} — Ticketzila ticket`,
     `LOCATION:${esc(`${ticket.venue}, ${ticket.city}`)}`,
     `DESCRIPTION:${esc(`Entry code: ${ticket.code} · ${ticket.tierName} · Name on ticket: ${ticket.holderName}. Show your wallet pass / QR code at the door.`)}`,
     "BEGIN:VALARM",
@@ -361,7 +361,7 @@ export function downloadTicketCalendarFile(ticket: WalletTicket): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `ShowFund-${ticket.code}.ics`;
+  a.download = `Ticketzila-${ticket.code}.ics`;
   document.body.appendChild(a);
   a.click();
   a.remove();

@@ -70,7 +70,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // 3,000 emails/month, 100/day) and set RESEND_FROM to an address on
 // that domain. See env-vars.md.
 const RESEND_API_KEY = process.env.RESEND_API_KEY ?? "";
-const RESEND_FROM = process.env.RESEND_FROM ?? "ShowFund <onboarding@resend.dev>";
+const RESEND_FROM = process.env.RESEND_FROM ?? "Ticketzila <onboarding@resend.dev>";
 async function sendVoteCodeEmail(to: string, contestTitle: string, code: string): Promise<void> {
   if (!RESEND_API_KEY) {
     throw new Error(
@@ -79,10 +79,10 @@ async function sendVoteCodeEmail(to: string, contestTitle: string, code: string)
   }
   const text =
     `Hi,\n\n` +
-    `Your ShowFund voting code for "${contestTitle}" is:\n\n${code}\n\n` +
+    `Your Ticketzila voting code for "${contestTitle}" is:\n\n${code}\n\n` +
     `It expires in 10 minutes. Enter it on the contest page to cast your vote.\n\n` +
     `If you didn't ask for this code, just ignore this email — no vote will be counted.\n\n` +
-    `— ShowFund`;
+    `— Ticketzila`;
   let res: Response;
   try {
     res = await fetch("https://api.resend.com/emails", {
@@ -94,7 +94,7 @@ async function sendVoteCodeEmail(to: string, contestTitle: string, code: string)
       body: JSON.stringify({
         from: RESEND_FROM,
         to: [to],
-        subject: "Your ShowFund voting code",
+        subject: "Your Ticketzila voting code",
         text,
       }),
     });
@@ -112,8 +112,8 @@ async function sendVoteCodeEmail(to: string, contestTitle: string, code: string)
     );
   }
 }
-// Every section of ShowFund offers the same two ways to list:
-//  - Pay As You Earn: nothing upfront — ShowFund takes a cut of the money
+// Every section of Ticketzila offers the same two ways to list:
+//  - Pay As You Earn: nothing upfront — Ticketzila takes a cut of the money
 //    that comes in (ticket sales, donations or paid votes).
 //  - Prepay & Keep It All: the organiser prepays a one-off fee before the
 //    listing opens and keeps 100% of what comes in.
@@ -143,13 +143,13 @@ function feeFor(grossPence: number, promoted: boolean) {
 // through
 // `adminLogin` with that email + password creates the account row on
 // first use if needed and returns it. It holds BOTH capabilities, and
-// its dashboard views show every listing on ShowFund (not just its own)
+// its dashboard views show every listing on Ticketzila (not just its own)
 // so the owner can check events, fundraisers and voting contests made
-// by anyone. Live ShowFund should rotate this for a properly managed
+// by anyone. Live Ticketzila should rotate this for a properly managed
 // admin credential before real money or real personal data is involved.
 const ADMIN_EMAIL = "admin@showfund.test";
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? "";
-const ADMIN_NAME = "ShowFund Admin";
+const ADMIN_NAME = "Ticketzila Admin";
 
 const accountOut = z.object({
   id: z.number(),
@@ -481,7 +481,7 @@ async function loadCampaign(db: Db, campaignId: number, withDonations: boolean) 
     .where(eq(schema.donations.campaignId, campaignId))
     .orderBy(desc(schema.donations.id));
   const raisedPence = donationRows.reduce((s, d) => s + d.amountPence, 0);
-  // Share the Raise (Pay As You Earn): ShowFund's cut comes out of the
+  // Share the Raise (Pay As You Earn): Ticketzila's cut comes out of the
   // donations. Prepaid in Full: the listing fee was paid upfront, so the
   // organiser keeps every penny raised.
   const feeRatePct = campaign.feeModel === "prepaid" ? 0 : FUNDRAISER_CUT_PCT;
@@ -774,7 +774,7 @@ const weatherDayOut = z.object({
 // No provider needs an API key. Failures are logged (step + HTTP status
 // + Retry-After) so the next outage is diagnosable from Render logs;
 // no user data is logged.
-const WEATHER_UA = "ShowFund/1.0 (ticket-and-fundraising-website)";
+const WEATHER_UA = "Ticketzila/1.0 (ticket-and-fundraising-website)";
 const WEATHER_CACHE_MS = 6 * 60 * 60_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -1141,7 +1141,7 @@ function shapePlace(p: NominatimPlace) {
 async function nominatimFetch(path: string): Promise<unknown> {
   const res = await fetch(`https://nominatim.openstreetmap.org/${path}`, {
     headers: {
-      "User-Agent": "ShowFund/1.0 (ticket-and-fundraising-website)",
+      "User-Agent": "Ticketzila/1.0 (ticket-and-fundraising-website)",
       Accept: "application/json",
     },
   });
@@ -1203,7 +1203,7 @@ export const Actions = {
 
   createEvent: defineAction({
     description:
-      "Creates an event for a promoter, in one of ShowFund's two ways to list: Paid tickets (listingType \"ticketed\" — Pay As You Earn: priced ticket tiers such as Early Bird, General Admission, VIP, and ShowFund takes a cut of sales) or a Free entry listing (listingType \"publicity\" — Prepay & Keep It All: no tickets, e.g. a wedding, party or open day; the promoter prepays a one-off listing fee via the demo checkout — card validated in browser only, never sent/stored, no real charge — and guests just turn up).",
+      "Creates an event for a promoter, in one of Ticketzila's two ways to list: Paid tickets (listingType \"ticketed\" — Pay As You Earn: priced ticket tiers such as Early Bird, General Admission, VIP, and Ticketzila takes a cut of sales) or a Free entry listing (listingType \"publicity\" — Prepay & Keep It All: no tickets, e.g. a wedding, party or open day; the promoter prepays a one-off listing fee via the demo checkout — card validated in browser only, never sent/stored, no real charge — and guests just turn up).",
     request: z.object({
       title: z.string().trim().min(1).max(120),
       promoterName: z.string().trim().min(1).max(80),
@@ -1575,7 +1575,7 @@ export const Actions = {
 
   getWalletPass: defineAction({
     description:
-      "Returns everything needed to add one ticket to Apple Wallet: the pass fields (event, date, venue, holder, tier, barcode code) in Apple event-ticket format, plus whether a signed .pkpass can be issued. A signed pass requires ShowFund's Apple Developer Pass Type ID certificate, which is not configured in this test build, so signedPassAvailable is false and the client falls back to a Wallet-style pass image carrying the same QR code.",
+      "Returns everything needed to add one ticket to Apple Wallet: the pass fields (event, date, venue, holder, tier, barcode code) in Apple event-ticket format, plus whether a signed .pkpass can be issued. A signed pass requires Ticketzila's Apple Developer Pass Type ID certificate, which is not configured in this test build, so signedPassAvailable is false and the client falls back to a Wallet-style pass image carrying the same QR code.",
     request: z.object({ ticketId: z.number().int().positive() }),
     response: z.object({
       ticket: ticketOut,
@@ -1616,7 +1616,7 @@ export const Actions = {
       return {
         ticket,
         // No Apple signing certificate is configured for this test build.
-        // When ShowFund adds its Pass Type ID certificate + WWDR key on the
+        // When Ticketzila adds its Pass Type ID certificate + WWDR key on the
         // server, this flips to true and the same client button downloads
         // a signed .pkpass instead of the fallback pass image.
         signedPassAvailable: false,
@@ -1624,7 +1624,7 @@ export const Actions = {
         pass: {
           formatVersion: 1,
           passTypeIdentifier: "pass.com.showfund.ticket",
-          organizationName: "ShowFund",
+          organizationName: "Ticketzila",
           description: `${ticket.eventTitle} — ${ticket.tierName}`,
           serialNumber: ticket.code,
           eventName: ticket.eventTitle,
@@ -1704,7 +1704,7 @@ export const Actions = {
 
   createCampaign: defineAction({
     description:
-      "Starts a new fundraiser with a goal, a beneficiary and a cause line used on donor receipts. The organiser picks one of ShowFund's two ways to list: Share the Raise (feeModel \"share\" — Pay As You Earn, nothing upfront, ShowFund takes 5% of donations) or Prepaid in Full (feeModel \"prepaid\" — Prepay & Keep It All: a one-off listing fee is prepaid via the demo checkout and the organiser keeps 100% of donations).",
+      "Starts a new fundraiser with a goal, a beneficiary and a cause line used on donor receipts. The organiser picks one of Ticketzila's two ways to list: Share the Raise (feeModel \"share\" — Pay As You Earn, nothing upfront, Ticketzila takes 5% of donations) or Prepaid in Full (feeModel \"prepaid\" — Prepay & Keep It All: a one-off listing fee is prepaid via the demo checkout and the organiser keeps 100% of donations).",
     request: z.object({
       title: z.string().trim().min(1).max(120),
       organiserName: z.string().trim().min(1).max(80),
@@ -2060,7 +2060,7 @@ export const Actions = {
 
   promoterDashboard: defineAction({
     description:
-      "Shows a promoter their events with tickets sold, money taken, ShowFund fee (2% standard, 3% total if promoted) and per-event check-in counts. Found by promoter account id when signed in, otherwise by promoter name for older listings.",
+      "Shows a promoter their events with tickets sold, money taken, Ticketzila fee (2% standard, 3% total if promoted) and per-event check-in counts. Found by promoter account id when signed in, otherwise by promoter name for older listings.",
     request: z.object({
       promoterName: z.string().trim().max(80).default(""),
       accountId: z.number().int().positive().nullable().default(null),
@@ -2147,7 +2147,7 @@ export const Actions = {
   }),
 
   registerAccount: defineAction({
-    description: "Registers ONE unified ShowFund account with a display name, email and 4-6 digit PIN. At sign-up the person chooses what they want to do — sell tickets (promoter), raise funds (organiser), or both — and that choice sets up their dashboard. It is not locked in: capabilities can be added or removed later in settings without registering again. Email must be unique.",
+    description: "Registers ONE unified Ticketzila account with a display name, email and 4-6 digit PIN. At sign-up the person chooses what they want to do — sell tickets (promoter), raise funds (organiser), or both — and that choice sets up their dashboard. It is not locked in: capabilities can be added or removed later in settings without registering again. Email must be unique.",
     request: z.object({
       displayName: z.string().trim().min(1).max(80),
       email: z.string().trim().min(3).max(120),
@@ -2223,7 +2223,7 @@ export const Actions = {
   }),
 
   adminLogin: defineAction({
-    description: "Admin sign-in for testing ShowFund: no registration needed. The site owner enters the admin email and the admin password (held server-side only, never shown on the site, given to the owner separately) and is signed straight into the pre-made ShowFund Admin account, which can sell tickets, raise funds and run voting contests, and whose dashboard shows every event, fundraiser and contest on the site so everything can be tested. Anyone else should use the normal account sign-in.",
+    description: "Admin sign-in for testing Ticketzila: no registration needed. The site owner enters the admin email and the admin password (held server-side only, never shown on the site, given to the owner separately) and is signed straight into the pre-made Ticketzila Admin account, which can sell tickets, raise funds and run voting contests, and whose dashboard shows every event, fundraiser and contest on the site so everything can be tested. Anyone else should use the normal account sign-in.",
     request: z.object({
       email: z.string().trim().min(3).max(120),
       password: z.string().min(1).max(64),
@@ -2253,7 +2253,7 @@ export const Actions = {
   }),
 
   organiserDashboard: defineAction({
-    description: "Shows a fundraiser organiser their campaigns with amount raised, donor count, updates count and payout summary, by account id or organiser name. The admin test account sees every fundraiser on ShowFund, for testing.",
+    description: "Shows a fundraiser organiser their campaigns with amount raised, donor count, updates count and payout summary, by account id or organiser name. The admin test account sees every fundraiser on Ticketzila, for testing.",
     request: z.object({
       organiserName: z.string().trim().max(80).default(""),
       accountId: z.number().int().positive().nullable().default(null),
@@ -2551,7 +2551,7 @@ export const Actions = {
 
   createContest: defineAction({
     description:
-      "Creates a voting contest for an organiser account (the unified account's organiser capability). At listing the organiser chooses the vote type, which sets the fee model: FREE votes — no charge to voters, one vote per voter email, and the organiser PREPAYS a one-off contest fee (demo checkout — card validated in the browser only, never sent or stored, no real charge) before the contest can open; or PAID votes — no upfront fee at all, voters pay the per-vote price at checkout before their votes count and may buy several at once, and ShowFund takes 10% of the vote payments while the organiser keeps 90%. Requires at least two contestants, the voting rules, an eligibility mode (open / one-per-email / voting code / registered voters list) and a voting window: voting opens and closes at the chosen times and closes automatically when the closing time passes.",
+      "Creates a voting contest for an organiser account (the unified account's organiser capability). At listing the organiser chooses the vote type, which sets the fee model: FREE votes — no charge to voters, one vote per voter email, and the organiser PREPAYS a one-off contest fee (demo checkout — card validated in the browser only, never sent or stored, no real charge) before the contest can open; or PAID votes — no upfront fee at all, voters pay the per-vote price at checkout before their votes count and may buy several at once, and Ticketzila takes 10% of the vote payments while the organiser keeps 90%. Requires at least two contestants, the voting rules, an eligibility mode (open / one-per-email / voting code / registered voters list) and a voting window: voting opens and closes at the chosen times and closes automatically when the closing time passes.",
     request: z.object({
       title: z.string().trim().min(1).max(120),
       organiserName: z.string().trim().min(1).max(80),
@@ -2603,7 +2603,7 @@ export const Actions = {
         throw new Error("Set a price per vote of at least £0.10 for a paid contest — or switch it to a free vote.");
       }
       if (args.voteType === "free" && args.feePence < 100) {
-        throw new Error("Free contests are prepaid: pick a contest package (from £10) and pay it before the contest can open. Paid contests have no upfront fee instead — ShowFund takes a percentage of vote payments.");
+        throw new Error("Free contests are prepaid: pick a contest package (from £10) and pay it before the contest can open. Paid contests have no upfront fee instead — Ticketzila takes a percentage of vote payments.");
       }
       if (args.eligibilityMode === "access_code" && args.accessCode.trim().length < 4) {
         throw new Error("Set a voting code of at least 4 characters — voters will need it to vote.");
@@ -2633,7 +2633,7 @@ export const Actions = {
           registeredVoters: args.eligibilityMode === "registered" ? registered.join("\n") : "",
           // Fee model: FREE contests are prepaid (fee recorded as paid
           // before the contest opens). PAID contests pay nothing upfront —
-          // feePence stays 0 and ShowFund's cut is the commission computed
+          // feePence stays 0 and Ticketzila's cut is the commission computed
           // from vote payments in loadContest.
           feePence: args.voteType === "free" ? args.feePence : 0,
           feeStatus: args.voteType === "free" ? "paid" : "none",
@@ -2931,7 +2931,7 @@ export const Actions = {
 
   organiserContests: defineAction({
     description:
-      "Shows an organiser their voting contests with live vote totals, per-contestant standings, the prepaid fee and the voting window — for the dashboard's My voting contests section. Found by organiser account id. The admin test account sees every contest on ShowFund, for testing.",
+      "Shows an organiser their voting contests with live vote totals, per-contestant standings, the prepaid fee and the voting window — for the dashboard's My voting contests section. Found by organiser account id. The admin test account sees every contest on Ticketzila, for testing.",
     request: z.object({
       accountId: z.number().int().positive(),
     }),

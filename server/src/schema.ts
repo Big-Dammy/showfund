@@ -1,4 +1,4 @@
-// Postgres (Neon) Drizzle schema for ShowFund — the standalone port of
+// Postgres (Neon) Drizzle schema for Ticketzila — the standalone port of
 // server/src/schema.ts from the Muse SQLite test build.
 //
 // Column-for-column translation of the verified SQLite schema, matching

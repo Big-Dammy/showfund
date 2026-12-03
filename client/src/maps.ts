@@ -1,4 +1,4 @@
-// Map helpers for ShowFund locations.
+// Map helpers for Ticketzila locations.
 //
 // Rendering uses Meta's map control (bundled HatchMaps, loaded in main.tsx)
 // through the copied map_helpers module — never another tile source.

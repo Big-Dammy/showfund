@@ -30,4 +30,9 @@ if (!result.success) {
 }
 
 await $`cp ./index.html ./dist/index.html`;
+
+// Public brand files (favicon, touch icon, manifest, OG image) are
+// served from the site root so browsers, history, bookmarks and link
+// previews can find them at their standard URLs.
+await $`cp ./public/favicon.ico ./public/favicon.png ./public/apple-touch-icon.png ./public/icon-192.png ./public/icon-512.png ./public/site.webmanifest ./public/og-image.png ./public/ticketzila-logo.png ./public/ticketzila-mark.png ./dist/`;
 console.log("[build] client built to client/dist");

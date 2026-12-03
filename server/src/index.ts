@@ -1,4 +1,4 @@
-// ShowFund standalone server (Bun).
+// Ticketzila standalone server (Bun).
 //
 // Replaces the Hatch space SDK plumbing: serves the built client from
 // client/dist and answers POST /actions with the same {action, args}

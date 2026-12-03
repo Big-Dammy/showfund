@@ -30,6 +30,7 @@ type MapHandle,
 type PlaceRef,
 } from "./maps";
 import festivalSunsetImg from "./assets/festival-sunset.jpg";
+import ticketzilaMarkImg from "./assets/ticketzila-mark.png";
 
 
 type EventItem = ApiResponse<typeof api, "listEvents">["events"][number];
@@ -228,11 +229,11 @@ const HELP_FAQS: { q: string; a: string }[] = [
   },
   {
     q: "How do I sell tickets, start a fundraiser or run a vote?",
-    a: "You need one ShowFund account. At sign-up you choose what you want to do — Sell tickets, Raise funds, or both — and you can add or change either later in Account settings without registering again. Voting contests live on the organiser side, alongside fundraisers. Signed-in promoters and organisers go straight from the home page buttons to listing; new people are taken to open an account first, then continue automatically.",
+    a: "You need one Ticketzila account. At sign-up you choose what you want to do — Sell tickets, Raise funds, or both — and you can add or change either later in Account settings without registering again. Voting contests live on the organiser side, alongside fundraisers. Signed-in promoters and organisers go straight from the home page buttons to listing; new people are taken to open an account first, then continue automatically.",
   },
   {
-    q: "What does ShowFund charge?",
-    a: "Every section offers the same two ways to list. Pay As You Earn — nothing upfront, ShowFund takes a cut of the money that comes in: 2% of ticket sales (3% altogether if you Promote an event — not 2% + 3%), 5% of donations on a Share the Raise fundraiser, or 10% of vote payments on a Paid vote contest. Prepay & Keep It All — pay a one-off fee upfront and keep 100% of what comes in: a Free entry event listing (£15 Listed, £35 Boosted or £75 Headline), a Prepaid in Full fundraiser (£10 Starter, £25 Standard or £50 Premium), or a Free vote contest (£10 Starter, £25 Standard or £50 Premium, voters pay nothing).",
+    q: "What does Ticketzila charge?",
+    a: "Every section offers the same two ways to list. Pay As You Earn — nothing upfront, Ticketzila takes a cut of the money that comes in: 2% of ticket sales (3% altogether if you Promote an event — not 2% + 3%), 5% of donations on a Share the Raise fundraiser, or 10% of vote payments on a Paid vote contest. Prepay & Keep It All — pay a one-off fee upfront and keep 100% of what comes in: a Free entry event listing (£15 Listed, £35 Boosted or £75 Headline), a Prepaid in Full fundraiser (£10 Starter, £25 Standard or £50 Premium), or a Free vote contest (£10 Starter, £25 Standard or £50 Premium, voters pay nothing).",
   },
   {
     q: "How do donations and receipts work?",
@@ -244,19 +245,19 @@ const HELP_FAQS: { q: string; a: string }[] = [
   },
   {
     q: "How does voting work — and who can vote?",
-    a: "Open the Voting section and pick a contest. Each contest shows its rules, its contestants with live vote counters, and exactly who is allowed to vote: some contests are open to everyone, some allow one vote per email address, some need a voting code from the organiser, and some are limited to a registered voters list the organiser provides — only emails on that list can vote, once each. Every contest has opening and closing times set by the organiser and closes automatically when the time is up. Contests use ShowFund's two ways to list: a Free vote contest is Prepay & Keep It All (the organiser prepays a one-off fee, voters pay nothing, one vote per email) and a Paid vote contest is Pay As You Earn (no upfront fee; voters pay per vote and ShowFund takes 10% of vote payments) — the contest page and the leaderboards always show which.",
+    a: "Open the Voting section and pick a contest. Each contest shows its rules, its contestants with live vote counters, and exactly who is allowed to vote: some contests are open to everyone, some allow one vote per email address, some need a voting code from the organiser, and some are limited to a registered voters list the organiser provides — only emails on that list can vote, once each. Every contest has opening and closing times set by the organiser and closes automatically when the time is up. Contests use Ticketzila's two ways to list: a Free vote contest is Prepay & Keep It All (the organiser prepays a one-off fee, voters pay nothing, one vote per email) and a Paid vote contest is Pay As You Earn (no upfront fee; voters pay per vote and Ticketzila takes 10% of vote payments) — the contest page and the leaderboards always show which.",
   },
   {
     q: "Is there an admin sign-in for testing?",
-    a: "Yes — for the site owner testing this test version. On the Account page, the Admin sign in card needs no registration: the owner signs straight in with the admin email and password given to them separately (they are never shown on the site). The admin account can sell tickets, raise funds and run voting contests, and its dashboard shows every event, fundraiser and contest on ShowFund so everything can be checked in one place.",
+    a: "Yes — for the site owner testing this test version. On the Account page, the Admin sign in card needs no registration: the owner signs straight in with the admin email and password given to them separately (they are never shown on the site). The admin account can sell tickets, raise funds and run voting contests, and its dashboard shows every event, fundraiser and contest on Ticketzila so everything can be checked in one place.",
   },
   {
     q: "What payment methods can I use?",
-    a: "Card — Visa, Mastercard, Amex, Diners, Discover and JCB are recognised by the card form. Apple Pay and Google Pay are not set up in this test version. Card details are validated in your browser only and are never sent to or stored on ShowFund.",
+    a: "Card — Visa, Mastercard, Amex, Diners, Discover and JCB are recognised by the card form. Apple Pay and Google Pay are not set up in this test version. Card details are validated in your browser only and are never sent to or stored on Ticketzila.",
   },
   {
     q: "Is checkout taking real money?",
-    a: "Not in this test version. Checkout is a labelled demo: card details are checked in your browser only and are never sent to or stored on ShowFund, and no real payment is taken or refunded. Live payments will be handled by a PCI-DSS provider such as Stripe.",
+    a: "Not in this test version. Checkout is a labelled demo: card details are checked in your browser only and are never sent to or stored on Ticketzila, and no real payment is taken or refunded. Live payments will be handled by a PCI-DSS provider such as Stripe.",
   },
 ];
 
@@ -554,13 +555,11 @@ export function App() {
             type="button"
             onClick={() => goTab("home")}
             className="flex items-center gap-2.5 text-left"
-            aria-label="ShowFund home"
+            aria-label="Ticketzila home"
           >
-            <span className="btn-accent flex h-9 w-9 items-center justify-center rounded-xl" aria-hidden>
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2.5 2.5 0 0 0 0 5v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2.5 2.5 0 0 0 0-5Z" /><path d="M13 5v2M13 11v2M13 17v2" strokeDasharray="1 3" /></svg>
-            </span>
+            <img src={ticketzilaMarkImg} alt="" aria-hidden className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-[var(--shadow-card)] ring-1 ring-black/10" />
             <span className="font-display text-[22px] font-extrabold leading-none tracking-tight">
-              Show<span className="text-[var(--accent)]">Fund</span>
+              Ticket<span className="text-[var(--accent)]">zila</span>
             </span>
           </button>
           <div className="ml-auto flex items-center gap-2">
@@ -661,12 +660,10 @@ export function App() {
             className="sections-panel absolute inset-y-0 left-0 flex w-[86vw] max-w-xs flex-col overflow-y-auto border-r border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-lift)]"
           >
             <div className="flex items-center gap-2.5 border-b border-[var(--border)] px-4 py-4 pt-safe">
-              <span className="btn-accent flex h-9 w-9 items-center justify-center rounded-xl" aria-hidden>
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2.5 2.5 0 0 0 0 5v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2.5 2.5 0 0 0 0-5Z" /><path d="M13 5v2M13 11v2M13 17v2" strokeDasharray="1 3" /></svg>
-              </span>
+              <img src={ticketzilaMarkImg} alt="" aria-hidden className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-[var(--shadow-card)] ring-1 ring-black/10" />
               <div className="min-w-0">
                 <p className="font-display text-lg font-extrabold leading-none tracking-tight">
-                  Show<span className="text-[var(--accent)]">Fund</span>
+                  Ticket<span className="text-[var(--accent)]">zila</span>
                 </p>
                 <p className="mt-1 text-xs font-semibold text-[var(--dim)]">All sections</p>
               </div>
@@ -866,8 +863,9 @@ export function App() {
       <footer className="mt-4 text-[var(--on-ink)]" style={{ background: "var(--grad-ink)" }}>
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-[1.4fr_1fr_1fr]">
           <div>
-            <p className="font-display text-2xl font-extrabold tracking-tight">
-              Show<span className="text-[var(--gold-bright)]">Fund</span>
+            <p className="flex items-center gap-2.5 font-display text-2xl font-extrabold tracking-tight">
+              <img src={ticketzilaMarkImg} alt="" aria-hidden className="h-8 w-8 rounded-lg object-cover ring-1 ring-white/20" />
+              Ticket<span className="text-[var(--gold-bright)]">zila</span>
             </p>
             <p className="mt-2 max-w-sm text-sm leading-relaxed text-[var(--on-ink-dim)]">
               Tickets, fundraising and voting built for promoters and
@@ -905,8 +903,8 @@ export function App() {
         </div>
         <div className="border-t border-white/10">
           <p className="mx-auto max-w-6xl px-4 py-4 text-xs text-[var(--on-ink-dim)]">
-            ShowFund is running as a test: card details are validated in your
-            browser only and are never sent to or stored on ShowFund's servers.
+            Ticketzila is running as a test: card details are validated in your
+            browser only and are never sent to or stored on Ticketzila's servers.
             Checkout is a demo and no real payment is taken or refunded — live
             payments will be handled by a PCI-DSS provider such as Stripe.
           </p>
@@ -918,7 +916,7 @@ export function App() {
           pulsing halo ring and a gold "?" badge so it still reads as help.
           Its accessible name keeps the "How can I help you?" wording for
           screen readers. It opens a customer-care / FAQ panel whose
-          answers describe what ShowFund actually does, with shortcuts
+          answers describe what Ticketzila actually does, with shortcuts
           into the section that solves each problem. There is no support
           inbox in this test version, so none is invented here. */}
       <button
@@ -1025,13 +1023,13 @@ export function App() {
             <div className="mt-5 rounded-2xl bg-[var(--accent-soft)] px-4 py-3.5">
               <p className="font-display text-sm font-extrabold">Still stuck?</p>
               <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-                This test version of ShowFund has no separate customer-care inbox, so the fastest help is in the section your question is about: tickets live in My tickets, sales, door staff and contest results in My dashboard, voting in the Voting section, and sign-in problems in Account. The answers above cover the questions people ask most.
+                This test version of Ticketzila has no separate customer-care inbox, so the fastest help is in the section your question is about: tickets live in My tickets, sales, door staff and contest results in My dashboard, voting in the Voting section, and sign-in problems in Account. The answers above cover the questions people ask most.
               </p>
               <button
                 type="button"
                 onClick={() => { setHelpOpen(false); goTab("terms"); }}
                 className="mt-2.5 text-sm font-bold underline underline-offset-2"
-                aria-label="Read the ShowFund Terms and Conditions"
+                aria-label="Read the Ticketzila Terms and Conditions"
               >
                 Read the Terms &amp; Conditions
               </button>
@@ -1051,7 +1049,7 @@ export function App() {
 // ---------- FAQ section (its own page, and the bottom of the home page) ----------
 //
 // Every question is written out with its answer on the page — grouped by
-// topic so visitors can scan. The answers describe only what ShowFund
+// topic so visitors can scan. The answers describe only what Ticketzila
 // actually does today, including the honest limits of this test version.
 
 const FAQ_GROUPS: { title: string; qas: { q: string; a: string }[] }[] = [
@@ -1068,7 +1066,7 @@ const FAQ_GROUPS: { title: string; qas: { q: string; a: string }[] }[] = [
     qas: [
       { q: "How does the QR code work?", a: "Every ticket has its own unique QR code and entry code. At the door, staff scan the QR (or type the code), the ticket is marked used, and it can never be scanned in again — so a screenshot shared with someone else won't get two people in." },
       { q: "How do I add my ticket to Apple Wallet?", a: "Tap Add to Apple Wallet on the ticket (on the confirmation screen or in My tickets). You will see a Wallet-style pass with the event, date, venue, your name, tier and QR code, and Save wallet pass downloads a high-resolution pass image to keep in Photos or Files — it scans at the door exactly like the in-app ticket. A true one-tap Apple Wallet .pkpass file has to be signed with an Apple Developer certificate, which is not connected to this test version yet, so no unsigned pass is faked." },
-      { q: "Can I check a ticket is genuine before I travel?", a: "Yes — use Locate event on the home page. Scan the QR or type the entry code and ShowFund confirms whether it issued the ticket, and shows the event, date, venue, tier, holder and whether it has already been used. A code ShowFund never issued is clearly flagged as not a ShowFund ticket." },
+      { q: "Can I check a ticket is genuine before I travel?", a: "Yes — use Locate event on the home page. Scan the QR or type the entry code and Ticketzila confirms whether it issued the ticket, and shows the event, date, venue, tier, holder and whether it has already been used. A code Ticketzila never issued is clearly flagged as not a Ticketzila ticket." },
       { q: "Can I add the show to my calendar?", a: "Yes — tickets offer Add show to Calendar, which downloads a calendar file with the entry code in the notes and a reminder 2 hours before the show. You can also switch on Remind me before the show in My tickets." },
     ],
   },
@@ -1090,17 +1088,17 @@ const FAQ_GROUPS: { title: string; qas: { q: string; a: string }[] }[] = [
   {
     title: "Listing an event",
     qas: [
-      { q: "What do I need to list an event?", a: "A ShowFund account with Sell tickets switched on. Listing takes a few minutes: title, category (Concerts, Comedy, Sports, Community, Theatre & Festivals), venue and city, date and time, a description, and — for a paid-tickets event — your ticket tiers with prices and quantities. You can also drop a pin on the exact location with Add location from map, which helps you sell and gives buyers directions." },
-      { q: "What are the two ways to list an event?", a: "Paid tickets (Pay As You Earn): you sell tickets with QR codes for the door and pay nothing upfront — ShowFund takes a cut of the ticket money instead, 2% of sales on a standard listing or 3% altogether on a promoted one. Free entry (Prepay & Keep It All): no tickets at all — for a wedding, party, service or open day, you prepay a one-off listing fee and guests just turn up. On the Events page you can filter between Paid tickets and Free entry." },
-      { q: "What does it cost to sell tickets?", a: "Paid-tickets events are Pay As You Earn: ShowFund takes 2% of ticket sales on a standard listing — no hidden service charges — or 3% altogether if the event is promoted. Your dashboard shows, per event, what was taken, the fee, and what you keep." },
+      { q: "What do I need to list an event?", a: "A Ticketzila account with Sell tickets switched on. Listing takes a few minutes: title, category (Concerts, Comedy, Sports, Community, Theatre & Festivals), venue and city, date and time, a description, and — for a paid-tickets event — your ticket tiers with prices and quantities. You can also drop a pin on the exact location with Add location from map, which helps you sell and gives buyers directions." },
+      { q: "What are the two ways to list an event?", a: "Paid tickets (Pay As You Earn): you sell tickets with QR codes for the door and pay nothing upfront — Ticketzila takes a cut of the ticket money instead, 2% of sales on a standard listing or 3% altogether on a promoted one. Free entry (Prepay & Keep It All): no tickets at all — for a wedding, party, service or open day, you prepay a one-off listing fee and guests just turn up. On the Events page you can filter between Paid tickets and Free entry." },
+      { q: "What does it cost to sell tickets?", a: "Paid-tickets events are Pay As You Earn: Ticketzila takes 2% of ticket sales on a standard listing — no hidden service charges — or 3% altogether if the event is promoted. Your dashboard shows, per event, what was taken, the fee, and what you keep." },
       { q: "Can buyers find the venue easily?", a: "Yes. If you dropped a map pin, the event page and the checkout show a Venue & directions block with a mini map and a Get directions button (driving, walking or public transport) before the buyer pays, and the same directions are on their ticket." },
     ],
   },
   {
     title: "Free entry listings",
     qas: [
-      { q: "What is a free-entry listing?", a: "An event listing with no tickets sold through ShowFund — the way to list a wedding, a birthday party, a church service, a school fete, an open day, anything people simply turn up to. You are paying to be listed and found; guests just arrive on the day and any arrangements at the door are yours. Free-entry events appear in the Free entry section of the Events page, and in search, with a “Free entry” badge." },
-      { q: "How much does a free-entry listing cost?", a: "One flat one-off fee, prepaid when you list — Prepay & Keep It All: £15 Listed, £35 Boosted or £75 Headline. There is no commission on top, because no tickets are sold and no money comes in through ShowFund." },
+      { q: "What is a free-entry listing?", a: "An event listing with no tickets sold through Ticketzila — the way to list a wedding, a birthday party, a church service, a school fete, an open day, anything people simply turn up to. You are paying to be listed and found; guests just arrive on the day and any arrangements at the door are yours. Free-entry events appear in the Free entry section of the Events page, and in search, with a “Free entry” badge." },
+      { q: "How much does a free-entry listing cost?", a: "One flat one-off fee, prepaid when you list — Prepay & Keep It All: £15 Listed, £35 Boosted or £75 Headline. There is no commission on top, because no tickets are sold and no money comes in through Ticketzila." },
       { q: "Can I switch a free-entry event to paid tickets later?", a: "Not in place — the two kinds are listed differently. List a new paid-tickets event for the ticketed version; your free-entry listing stays as it is." },
     ],
   },
@@ -1114,8 +1112,8 @@ const FAQ_GROUPS: { title: string; qas: { q: string; a: string }[] }[] = [
   {
     title: "Fundraising & donations",
     qas: [
-      { q: "How do I start a fundraiser?", a: "You need a ShowFund account with Raise funds switched on. Create the fundraiser with its title, category (Medical & Health, Community, Education, Emergency Relief, Animals, Other Causes), who the money is for, a one-line cause summary, your story and a goal amount — and pick how it is paid for: Share the Raise or Prepaid in Full." },
-      { q: "What does it cost to run a fundraiser?", a: "Fundraisers use the same two ways to list as everything on ShowFund. Share the Raise (Pay As You Earn): nothing to pay upfront, and ShowFund takes 5% of the donations as they come in — your dashboard shows the amount raised, the 5% fee and what you receive. Prepaid in Full (Prepay & Keep It All): you prepay a one-off listing fee when you start — £10 Starter, £25 Standard or £50 Premium — and keep 100% of every donation." },
+      { q: "How do I start a fundraiser?", a: "You need a Ticketzila account with Raise funds switched on. Create the fundraiser with its title, category (Medical & Health, Community, Education, Emergency Relief, Animals, Other Causes), who the money is for, a one-line cause summary, your story and a goal amount — and pick how it is paid for: Share the Raise or Prepaid in Full." },
+      { q: "What does it cost to run a fundraiser?", a: "Fundraisers use the same two ways to list as everything on Ticketzila. Share the Raise (Pay As You Earn): nothing to pay upfront, and Ticketzila takes 5% of the donations as they come in — your dashboard shows the amount raised, the 5% fee and what you receive. Prepaid in Full (Prepay & Keep It All): you prepay a one-off listing fee when you start — £10 Starter, £25 Standard or £50 Premium — and keep 100% of every donation." },
       { q: "How do I donate?", a: "Open the fundraiser, enter an amount and your card details, and donate. Your donation adds to the total raised straight away. You can donate anonymously, and you can leave a message for the organiser." },
       { q: "How do I know a fundraiser is progressing?", a: "Every fundraiser shows a progress bar of raised versus goal, a top-donors list, and updates posted by the organiser. The Leaderboards page also runs a Highest fund raised this week leaderboard, updated live from real donations." },
     ],
@@ -1124,11 +1122,11 @@ const FAQ_GROUPS: { title: string; qas: { q: string; a: string }[] }[] = [
     title: "Voting contests",
     qas: [
       { q: "How do I vote?", a: "Open the Voting section, pick a contest that is open, choose your contestant, and enter your name and email. We then email you a 6-digit code — enter it on the contest page to prove the email is yours, and your vote is counted. Some contests also ask for a voting code from the organiser, and registered-voter contests only accept emails on the organiser's list. The counters and bars on the contest page and on the Leaderboards page move as votes come in." },
-      { q: "Why do I have to give an email to vote?", a: "Your email is your voter ID on ShowFund: it is how the one-vote-per-person rule is enforced, in every contest. The same email cannot vote twice in the same contest, whichever contestant it picks. We also email you a 6-digit code before your vote counts, to prove the email is really yours — a made-up address can't vote, and neither can a new made-up address each time." },
+      { q: "Why do I have to give an email to vote?", a: "Your email is your voter ID on Ticketzila: it is how the one-vote-per-person rule is enforced, in every contest. The same email cannot vote twice in the same contest, whichever contestant it picks. We also email you a 6-digit code before your vote counts, to prove the email is really yours — a made-up address can't vote, and neither can a new made-up address each time." },
       { q: "Who is allowed to vote in a contest?", a: "The organiser chooses when they create the contest, and the contest page states it plainly: Open to everyone (one vote per email), One vote per email address, Voting code required (the organiser shares a code with their voters), or Registered voters only (the organiser uploads a list of voter emails — the closest equivalent of an electoral roll — and only those emails can vote, once each)." },
-      { q: "Could ShowFund run a real country election?", a: "Not as it stands — and it should not be used for a binding national or local government election. A real election needs checks ShowFund does not do: verifying each voter against the official electoral register, checking government-issued photo ID and eligibility (citizenship, age, address) through a certified identity provider, issuing a unique voter credential tied to the person's official voter record, and independent auditing and certification of the result. ShowFund's registered-voters list plus one-vote-per-email is designed for talent shows, awards, school and community votes — the organiser's own list is the register for those. For an official election you would need the electoral authority's register and ID verification connected and the process legally approved first." },
+      { q: "Could Ticketzila run a real country election?", a: "Not as it stands — and it should not be used for a binding national or local government election. A real election needs checks Ticketzila does not do: verifying each voter against the official electoral register, checking government-issued photo ID and eligibility (citizenship, age, address) through a certified identity provider, issuing a unique voter credential tied to the person's official voter record, and independent auditing and certification of the result. Ticketzila's registered-voters list plus one-vote-per-email is designed for talent shows, awards, school and community votes — the organiser's own list is the register for those. For an official election you would need the electoral authority's register and ID verification connected and the process legally approved first." },
       { q: "When does voting close?", a: "The organiser sets an opening and a closing time when creating the contest. Voting opens and closes at those times automatically — after the closing time the vote form switches off, late votes are refused by the server as well, and the standings at that moment are final. The organiser can also close their contest early from their dashboard. Every open contest shows a live countdown." },
-      { q: "What does it cost to run a contest?", a: "It depends on the vote type the organiser picks at listing — ShowFund's two ways to list — and the contest page always shows which one applies. FREE vote (Prepay & Keep It All): the organiser prepays a one-off contest fee before the contest can open — £10 Starter, £25 Standard or £50 Premium — and voting costs voters nothing. PAID vote (Pay As You Earn): there is no upfront fee; voters pay the per-vote price set by the organiser (for example £1 per vote) before their votes count, and ShowFund takes 10% of the vote payments while the organiser keeps 90%. Both are explained again at listing and in the organiser's dashboard." },
+      { q: "What does it cost to run a contest?", a: "It depends on the vote type the organiser picks at listing — Ticketzila's two ways to list — and the contest page always shows which one applies. FREE vote (Prepay & Keep It All): the organiser prepays a one-off contest fee before the contest can open — £10 Starter, £25 Standard or £50 Premium — and voting costs voters nothing. PAID vote (Pay As You Earn): there is no upfront fee; voters pay the per-vote price set by the organiser (for example £1 per vote) before their votes count, and Ticketzila takes 10% of the vote payments while the organiser keeps 90%. Both are explained again at listing and in the organiser's dashboard." },
       { q: "Can I change my vote?", a: "No — one email, one vote, and it counts for the contestant you picked. Check the standings and the rules on the contest page before you confirm." },
     ],
   },
@@ -1143,9 +1141,9 @@ const FAQ_GROUPS: { title: string; qas: { q: string; a: string }[] }[] = [
     title: "Accounts",
     qas: [
       { q: "Do I need an account to buy a ticket or donate?", a: "No — buying and donating don't need an account. You only need one to sell tickets or start a fundraiser, so your listings, takings and door staff are tied to you." },
-      { q: "Can one account both sell tickets and raise funds?", a: "Yes. ShowFund uses one unified account: at sign-up you choose Sell tickets, Raise funds, or both, and your dashboard is built from that choice — My events, My fundraisers and My voting contests in one place (voting contests sit on the organiser side, with fundraisers). It is never locked in: you can add or remove either in Account settings without registering again." },
+      { q: "Can one account both sell tickets and raise funds?", a: "Yes. Ticketzila uses one unified account: at sign-up you choose Sell tickets, Raise funds, or both, and your dashboard is built from that choice — My events, My fundraisers and My voting contests in one place (voting contests sit on the organiser side, with fundraisers). It is never locked in: you can add or remove either in Account settings without registering again." },
       { q: "How do I sign in?", a: "With the email and PIN you registered with. Keep your PIN private — anyone with it can sign in as you. Your payout details can be added or updated from your dashboard." },
-      { q: "Is there an admin sign-in for testing everything?", a: "Yes. The Account page has an Admin sign in card for the site owner: no registration is needed — the admin account is already made, and the owner signs straight in with the admin email and password given to them separately when this test version was set up. Those credentials are never displayed on the site. The admin account can sell tickets, raise funds and run voting contests, and its dashboard shows every event, fundraiser and voting contest on ShowFund (not just its own), so the owner can test and check everything in one place." },
+      { q: "Is there an admin sign-in for testing everything?", a: "Yes. The Account page has an Admin sign in card for the site owner: no registration is needed — the admin account is already made, and the owner signs straight in with the admin email and password given to them separately when this test version was set up. Those credentials are never displayed on the site. The admin account can sell tickets, raise funds and run voting contests, and its dashboard shows every event, fundraiser and voting contest on Ticketzila (not just its own), so the owner can test and check everything in one place." },
     ],
   },
   {
@@ -1153,7 +1151,7 @@ const FAQ_GROUPS: { title: string; qas: { q: string; a: string }[] }[] = [
     qas: [
       { q: "Which cards can I pay with?", a: "The card form accepts Visa, Mastercard, American Express, Diners Club, Discover and JCB, and checks the number, expiry and security code as you type, with a live preview of the card." },
       { q: "Can I pay with Apple Pay or Google Pay?", a: "Not in this test version — card is the payment method offered at checkout, for buying tickets, donating and prepaying a listing or contest fee." },
-      { q: "Are my card details stored?", a: "No. Card details are validated in your browser only and are never sent to or stored on ShowFund's servers. Checkout in this test version is a labelled demo and no real payment is taken or refunded; live payments will be handled by a PCI-DSS Level 1 provider such as Stripe." },
+      { q: "Are my card details stored?", a: "No. Card details are validated in your browser only and are never sent to or stored on Ticketzila's servers. Checkout in this test version is a labelled demo and no real payment is taken or refunded; live payments will be handled by a PCI-DSS Level 1 provider such as Stripe." },
     ],
   },
 ];
@@ -1223,12 +1221,12 @@ function FaqSection({
         )}
       </div>
       <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-[var(--dim)]">
-        Every common question about ShowFund, written out and answered — buying tickets, QR codes and
+        Every common question about Ticketzila, written out and answered — buying tickets, QR codes and
         Apple Wallet, refunds, listing and promoting events (paid tickets or prepaid free-entry listings),
         fundraising (Share the Raise or Prepaid in Full), voting contests (free and paid
         votes, who can vote, prepaid fees, the 10% paid-vote cut, opening and closing times), receipts,
         accounts and payments. Every section offers the same two ways to list: Pay As You Earn, where
-        ShowFund takes a cut of the money that comes in, or Prepay &amp; Keep It All, where you pay a
+        Ticketzila takes a cut of the money that comes in, or Prepay &amp; Keep It All, where you pay a
         one-off fee upfront and keep 100%.
         This test version has no separate customer-care inbox, so if your answer is not below, the section
         your question belongs to is the fastest place to sort it: My tickets for tickets, My dashboard for
@@ -1260,8 +1258,8 @@ function FaqSection({
       </div>
 
       <p className="mt-8 text-sm text-[var(--dim)]">
-        Using ShowFund means accepting the{" "}
-        <button type="button" onClick={() => onGoTab("terms")} className="font-bold text-[var(--text)] underline underline-offset-2" aria-label="Read the ShowFund Terms and Conditions">
+        Using Ticketzila means accepting the{" "}
+        <button type="button" onClick={() => onGoTab("terms")} className="font-bold text-[var(--text)] underline underline-offset-2" aria-label="Read the Ticketzila Terms and Conditions">
           Terms &amp; Conditions
         </button>
         .
@@ -1274,9 +1272,9 @@ function FaqSection({
 
 const TERMS_SECTIONS: { title: string; body: string[] }[] = [
   {
-    title: "1. About ShowFund",
+    title: "1. About Ticketzila",
     body: [
-      "ShowFund is a platform with three sections: Tickets, where promoters sell tickets to events of every size — from a 50-cap room to a 50,000-seat stadium; Fundraising, where organisers raise money for causes; and Voting, where organisers run contests with contestants, published rules, eligibility controls and set opening and closing times. Every section offers the same two ways to list: Pay As You Earn, where nothing is paid upfront and ShowFund takes a cut of the money that comes in (ticket sales, donations or vote payments), and Prepay & Keep It All, where the organiser prepays a one-off fee before the listing opens and keeps 100% of what comes in. ShowFund is currently running as a test version: checkout is a demo, no real payment is taken or refunded, and features may change as testing continues. By using the site you accept these terms.",
+      "Ticketzila is a platform with three sections: Tickets, where promoters sell tickets to events of every size — from a 50-cap room to a 50,000-seat stadium; Fundraising, where organisers raise money for causes; and Voting, where organisers run contests with contestants, published rules, eligibility controls and set opening and closing times. Every section offers the same two ways to list: Pay As You Earn, where nothing is paid upfront and Ticketzila takes a cut of the money that comes in (ticket sales, donations or vote payments), and Prepay & Keep It All, where the organiser prepays a one-off fee before the listing opens and keeps 100% of what comes in. Ticketzila is currently running as a test version: checkout is a demo, no real payment is taken or refunded, and features may change as testing continues. By using the site you accept these terms.",
     ],
   },
   {
@@ -1290,14 +1288,14 @@ const TERMS_SECTIONS: { title: string; body: string[] }[] = [
     title: "3. Ticket purchases",
     body: [
       "When you buy, an order is created and each ticket is issued with its own unique QR code and entry code, in the holder name given. Ticket tiers (such as Early Bird, General Admission and VIP), prices and quantities are set by the promoter, and a tier cannot be sold beyond its quantity.",
-      "A ticket admits one person, once, to the named event. ShowFund records ticket sales for the promoter; the contract for the event itself — including whether it goes ahead — is between you and the promoter.",
+      "A ticket admits one person, once, to the named event. Ticketzila records ticket sales for the promoter; the contract for the event itself — including whether it goes ahead — is between you and the promoter.",
     ],
   },
   {
     title: "4. QR code check-in",
     body: [
       "Entry is controlled by the ticket's QR code or entry code. Door staff scan or type the code; a valid ticket is marked used at check-in and cannot be used again. Tickets that have been refunded are void and will not admit anyone.",
-      "The Locate event checker on the home page is read-only: it confirms whether ShowFund issued a ticket and shows its event details and status, but it never checks a ticket in.",
+      "The Locate event checker on the home page is read-only: it confirms whether Ticketzila issued a ticket and shows its event details and status, but it never checks a ticket in.",
       "Wallet-style pass images saved from a ticket carry the same QR code and are equivalent to the in-app ticket at the door. A signed Apple Wallet .pkpass is not yet offered, because it requires an Apple Developer certificate that is not connected to this test version.",
     ],
   },
@@ -1305,7 +1303,7 @@ const TERMS_SECTIONS: { title: string; body: string[] }[] = [
     title: "5. Refunds and transfers",
     body: [
       "A buyer may refund a whole order from My tickets; every unused ticket on the order then becomes void. Individual tickets are not refunded separately. A valid ticket may be transferred to another person by changing its holder name in My tickets; the QR code and entry code do not change, so a transferred ticket must not also be kept or used by the original holder.",
-      "In this test version all refunds are demo refunds recorded in ShowFund's ledger — no real money moves. When live payments are connected, refunds will be made to the original payment method through the payment provider.",
+      "In this test version all refunds are demo refunds recorded in Ticketzila's ledger — no real money moves. When live payments are connected, refunds will be made to the original payment method through the payment provider.",
     ],
   },
   {
@@ -1325,7 +1323,7 @@ const TERMS_SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "8. Paid tickets, free entry listings and promotion fees",
     body: [
-      "Events are listed one of two ways. Paid tickets (Pay As You Earn): the promoter sells tickets through ShowFund and pays nothing upfront; ShowFund's fee is 2% of ticket sales for a standard listing, taken from the takings. Free entry (Prepay & Keep It All): no tickets are sold — the listing is for an event guests simply turn up to, such as a wedding, party, service or open day. The promoter prepays one flat listing fee when listing — £15 (Listed), £35 (Boosted) or £75 (Headline) — keeps 100% of anything they take themselves, and entry on the day is the promoter's responsibility. Free-entry listings are labelled “Free entry” and appear on the Events page, where visitors can filter to them.",
+      "Events are listed one of two ways. Paid tickets (Pay As You Earn): the promoter sells tickets through Ticketzila and pays nothing upfront; Ticketzila's fee is 2% of ticket sales for a standard listing, taken from the takings. Free entry (Prepay & Keep It All): no tickets are sold — the listing is for an event guests simply turn up to, such as a wedding, party, service or open day. The promoter prepays one flat listing fee when listing — £15 (Listed), £35 (Boosted) or £75 (Headline) — keeps 100% of anything they take themselves, and entry on the day is the promoter's responsibility. Free-entry listings are labelled “Free entry” and appear on the Events page, where visitors can filter to them.",
       "A promoted listing pays 3% in total (not 2% + 3%). Promoted events are always labelled as promoted wherever they appear, including the home-page Promoted section and search. Fees are shown in the promoter's dashboard per event before and after promotion is switched on.",
     ],
   },
@@ -1333,7 +1331,7 @@ const TERMS_SECTIONS: { title: string; body: string[] }[] = [
     title: "9. Fundraising and donations",
     body: [
       "Organisers describe their cause, beneficiary and goal when creating a fundraiser, and are responsible for the truth of what they publish and for using donations for the stated cause. Donations add to the fundraiser's total immediately and are shown with the donor's name (or as Anonymous) unless the donor chooses otherwise.",
-      "Fundraisers are listed one of two ways, chosen when the fundraiser is created; the organiser's dashboard shows the plan and the running fee totals. Share the Raise (Pay As You Earn): nothing is paid upfront and ShowFund takes 5% of donations as they come in; the organiser's dashboard shows the amount raised, the fee and the amount the organiser receives. Prepaid in Full (Prepay & Keep It All): the organiser prepays a one-off listing fee — £10 (Starter), £25 (Standard) or £50 (Premium) in this test version, a demo payment — and keeps 100% of donations. The fee plan cannot be changed once donations have been received.",
+      "Fundraisers are listed one of two ways, chosen when the fundraiser is created; the organiser's dashboard shows the plan and the running fee totals. Share the Raise (Pay As You Earn): nothing is paid upfront and Ticketzila takes 5% of donations as they come in; the organiser's dashboard shows the amount raised, the fee and the amount the organiser receives. Prepaid in Full (Prepay & Keep It All): the organiser prepays a one-off listing fee — £10 (Starter), £25 (Standard) or £50 (Premium) in this test version, a demo payment — and keeps 100% of donations. The fee plan cannot be changed once donations have been received.",
       "Organisers may post updates to their fundraiser page; updates must relate to the cause. Leaderboards on the Leaderboards page, including Highest fund raised this week, are calculated from recorded donations and ticket sales and may change as new donations and sales arrive.",
       "In this test version donations are demo donations — no real money is collected or paid out.",
     ],
@@ -1347,22 +1345,22 @@ const TERMS_SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "11. Payments",
     body: [
-      "Checkout accepts card payment details (Visa, Mastercard, American Express, Diners Club, Discover and JCB). Card details are validated in your browser only and are never sent to or stored on ShowFund's servers. Apple Pay and Google Pay are not offered in this test version.",
-      "No real payment is taken, held or refunded by this test version. Live payments, when connected, will be processed by a PCI-DSS Level 1 provider such as Stripe, and card details will be handled by that provider, not by ShowFund.",
+      "Checkout accepts card payment details (Visa, Mastercard, American Express, Diners Club, Discover and JCB). Card details are validated in your browser only and are never sent to or stored on Ticketzila's servers. Apple Pay and Google Pay are not offered in this test version.",
+      "No real payment is taken, held or refunded by this test version. Live payments, when connected, will be processed by a PCI-DSS Level 1 provider such as Stripe, and card details will be handled by that provider, not by Ticketzila.",
     ],
   },
   {
     title: "12. Availability and changes",
     body: [
-      "ShowFund is provided as a test service and may change, pause or close without notice; listings, tickets and donations recorded during testing may not carry over to a live version. These terms may be updated, and the version on this page at the time you use the site is the one that applies.",
+      "Ticketzila is provided as a test service and may change, pause or close without notice; listings, tickets and donations recorded during testing may not carry over to a live version. These terms may be updated, and the version on this page at the time you use the site is the one that applies.",
     ],
   },
   {
     title: "13. Voting contests",
     body: [
-      "Voting contests are run by their organisers, who set the contestants, the rules, who is eligible to vote, and the opening and closing times. The fee model depends on the vote type chosen at listing — ShowFund's two ways to list: for a FREE vote contest (Prepay & Keep It All) the organiser prepays a one-off contest fee (£10, £25 or £50 in this test version — a demo payment, no real money taken) before the contest can open, and voters pay nothing; for a PAID vote contest (Pay As You Earn) there is no upfront fee, voters pay the organiser's per-vote price before their votes count, and ShowFund takes 10% of the vote payments with the organiser keeping 90%. Voting opens and closes at the set times automatically; votes attempted after closing are refused, and the organiser may close a contest early, after which the standings are final.",
+      "Voting contests are run by their organisers, who set the contestants, the rules, who is eligible to vote, and the opening and closing times. The fee model depends on the vote type chosen at listing — Ticketzila's two ways to list: for a FREE vote contest (Prepay & Keep It All) the organiser prepays a one-off contest fee (£10, £25 or £50 in this test version — a demo payment, no real money taken) before the contest can open, and voters pay nothing; for a PAID vote contest (Pay As You Earn) there is no upfront fee, voters pay the organiser's per-vote price before their votes count, and Ticketzila takes 10% of the vote payments with the organiser keeping 90%. Voting opens and closes at the set times automatically; votes attempted after closing are refused, and the organiser may close a contest early, after which the standings are final.",
       "In a free contest each person may vote once, enforced by email address: before a vote counts, a 6-digit code is emailed to the address given and must be entered on the contest page. The code is single-use, expires after 10 minutes, and only works for that contest and that email, so a made-up address cannot vote. In a paid contest a voter may buy several votes in one purchase and may buy again; each purchase is charged per vote. Depending on the contest's eligibility rule, voters may also need the organiser's voting code, or their email must appear on the organiser's registered voters list. Votes cannot be changed or withdrawn. Vote counts and standings shown on the site are calculated from recorded votes and update live.",
-      "ShowFund voting is for talent shows, awards, school, community and similar contests. It is not an official electoral system: it does not verify voters against a government electoral register or check government-issued ID, and results on ShowFund must not be presented as the outcome of a binding public election.",
+      "Ticketzila voting is for talent shows, awards, school, community and similar contests. It is not an official electoral system: it does not verify voters against a government electoral register or check government-issued ID, and results on Ticketzila must not be presented as the outcome of a binding public election.",
     ],
   },
 ];
@@ -1751,7 +1749,7 @@ function GlobalSearch({
               ? `site-search-option-${active}`
               : undefined
           }
-          aria-label="Search ShowFund — what are you looking for?"
+          aria-label="Search Ticketzila — what are you looking for?"
           className="field w-full rounded-full border border-[var(--border)] bg-[var(--surface)] py-3 pl-11 pr-11 text-base shadow-[var(--shadow-card)]"
           placeholder="What are you looking for?"
           value={query}
@@ -1789,7 +1787,7 @@ function GlobalSearch({
         >
           {searching && (
             <p className="px-3 py-3 text-sm text-[var(--dim)]">
-              Searching ShowFund…
+              Searching Ticketzila…
             </p>
           )}
 
@@ -1846,7 +1844,7 @@ function GlobalSearch({
           {noMatches && (
             <div className="px-3 py-3">
               <p className="font-display text-base font-extrabold">
-                Nothing on ShowFund matches “{query.trim()}” yet
+                Nothing on Ticketzila matches “{query.trim()}” yet
               </p>
               <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
                 It may not have been listed. Try one of these instead — or be
@@ -2174,7 +2172,7 @@ function DirectionsBlock({
 
 // ---------- direct card payment ----------
 // Card details are validated in the browser only. The full card number and
-// CVC are NEVER sent to or stored on ShowFund's servers — when live payments
+// CVC are NEVER sent to or stored on Ticketzila's servers — when live payments
 // are switched on, a PCI-DSS Level 1 provider (e.g. Stripe) will collect and
 // tokenise them instead. This test build checks format/Luhn/expiry locally
 // and then completes the existing demo checkout (no real charge).
@@ -2346,7 +2344,7 @@ function CardPaymentFields({
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/60">ShowFund · Secure payment</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/60">Ticketzila · Secure payment</p>
             <p className="mt-2 font-mono text-[17px] font-bold tracking-[0.08em] leading-none">
               {value.cardNumber ? value.cardNumber : "•••• •••• •••• ••••"}
             </p>
@@ -2453,7 +2451,7 @@ function CardPaymentFields({
         <p className="flex items-start gap-2 text-xs leading-relaxed text-[var(--dim)]">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0" aria-hidden><rect x="4" y="10" width="16" height="10" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
           <span>
-            <strong className="text-[var(--text)]">Secure &amp; private:</strong> your full card number and security code are checked in your browser only and are <strong className="text-[var(--text)]">never sent to or stored on ShowFund's servers</strong>. When live payments are switched on, a PCI-DSS Level 1 provider such as Stripe will handle and tokenise card details — ShowFund will still never store them.
+            <strong className="text-[var(--text)]">Secure &amp; private:</strong> your full card number and security code are checked in your browser only and are <strong className="text-[var(--text)]">never sent to or stored on Ticketzila's servers</strong>. When live payments are switched on, a PCI-DSS Level 1 provider such as Stripe will handle and tokenise card details — Ticketzila will still never store them.
           </span>
         </p>
         <p className="mt-2 text-xs leading-relaxed text-[var(--dim)]">
@@ -2471,7 +2469,7 @@ function WalletPassPreview({ ticket }: { ticket: TicketItem }) {
       <div className="p-5">
         <div className="flex items-center justify-between gap-3">
           <p className="font-display text-[15px] font-extrabold tracking-tight">
-            Show<span style={{ color: "var(--gold-bright)" }}>Fund</span>
+            Ticket<span style={{ color: "var(--gold-bright)" }}>zila</span>
           </p>
           <p className="text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: "var(--gold-bright)" }}>
             {ticket.tierName}
@@ -2570,7 +2568,7 @@ function TicketCard({
   const addToWallet = useMutation({
     mutationFn: async () => {
       // Validates the ticket and returns its Apple event-ticket pass fields.
-      // A signed .pkpass needs ShowFund's Apple Developer certificate (not
+      // A signed .pkpass needs Ticketzila's Apple Developer certificate (not
       // configured in this test build), so the working save today is the
       // Wallet-style pass image carrying the same QR code.
       await api.getWalletPass({ ticketId: ticket.id });
@@ -2706,7 +2704,7 @@ function TicketCard({
                   above downloads as an image with the same QR code — open it in
                   Files, save it to Photos and favourite it, and it's ready to
                   show at the door. A true one-tap Apple Wallet pass has to be
-                  signed with ShowFund's Apple Developer certificate; that
+                  signed with Ticketzila's Apple Developer certificate; that
                   certificate isn't connected to this test build yet, so this
                   button saves the pass image today — and the moment the
                   certificate is added, this same button will install the real
@@ -2894,9 +2892,9 @@ function EqualizerBars({ className = "" }: { className?: string }) {
 
 // "Locate event": the landing hero's ticket card, now functional. Anyone
 // can scan a ticket's QR code or type its code to check authenticity —
-// a genuine ShowFund ticket comes back with its event details and whether
+// a genuine Ticketzila ticket comes back with its event details and whether
 // it has already been used; anything else is clearly called out as not
-// issued by ShowFund. Checking never checks the ticket in (that's door
+// issued by Ticketzila. Checking never checks the ticket in (that's door
 // staff's job, in Door check-in).
 function LocateEvent({ className = "", onOpen }: { className?: string; onOpen?: (id: number) => void }) {
   const [code, setCode] = useState("");
@@ -2975,7 +2973,7 @@ function LocateEvent({ className = "", onOpen }: { className?: string; onOpen?: 
         <span className="inline-flex items-center gap-1 rounded-full bg-[#e2f3e9] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-[#178a52]"><span className="pulse-dot inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden /> Ticket checker</span>
       </div>
       <p className="font-display mt-1.5 text-[17px] font-extrabold leading-tight">Is this ticket genuine?</p>
-      <p className="text-[12px] font-medium leading-snug text-[#6e655c]">Scan any ticket's QR code — or type the code under it — and we'll check it against every ticket ShowFund has issued.</p>
+      <p className="text-[12px] font-medium leading-snug text-[#6e655c]">Scan any ticket's QR code — or type the code under it — and we'll check it against every ticket Ticketzila has issued.</p>
 
       {scanning ? (
         <div className="mt-3">
@@ -3000,7 +2998,7 @@ function LocateEvent({ className = "", onOpen }: { className?: string; onOpen?: 
 
       {searched && result && (
         <div className="mt-3 rounded-2xl border-2 border-[#178a52]/40 bg-[#e2f3e9] p-3.5" role="status">
-          <p className="font-display flex items-center gap-1.5 text-[15px] font-extrabold text-[#146c3e]">✓ Genuine ShowFund ticket</p>
+          <p className="font-display flex items-center gap-1.5 text-[15px] font-extrabold text-[#146c3e]">✓ Genuine Ticketzila ticket</p>
           <dl className="mt-2 grid gap-1 text-[13px] leading-snug">
             <div className="flex justify-between gap-2"><dt className="text-[#6e655c]">Event</dt><dd className="text-right font-bold">{result.eventTitle}</dd></div>
             <div className="flex justify-between gap-2"><dt className="text-[#6e655c]">When</dt><dd className="text-right font-semibold">{formatEventDate(result.eventDate, result.eventTime)}</dd></div>
@@ -3017,8 +3015,8 @@ function LocateEvent({ className = "", onOpen }: { className?: string; onOpen?: 
       )}
       {searched && !result && !verify.isPending && (
         <div className="mt-3 rounded-2xl border-2 border-[#c22a12]/40 bg-[#fdeae7] p-3.5" role="alert">
-          <p className="font-display text-[15px] font-extrabold text-[#c22a12]">✕ Not a ShowFund ticket</p>
-          <p className="mt-1 text-[13px] leading-snug">No ticket with that code was issued by ShowFund. It may be fake, mistyped, or from another seller — don't rely on it for entry. Check the code carefully and try again if you copied it by hand.</p>
+          <p className="font-display text-[15px] font-extrabold text-[#c22a12]">✕ Not a Ticketzila ticket</p>
+          <p className="mt-1 text-[13px] leading-snug">No ticket with that code was issued by Ticketzila. It may be fake, mistyped, or from another seller — don't rely on it for entry. Check the code carefully and try again if you copied it by hand.</p>
         </div>
       )}
     </div>
@@ -3177,7 +3175,7 @@ function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onG
           <p className="mt-1 text-[var(--on-ink-dim)]">{account.email} · Member since {formatInstant(account.createdAt)}</p>
           {isAdmin(account) && (
             <p role="status" className="mt-4 rounded-2xl bg-white/10 p-3.5 text-sm leading-relaxed">
-              <strong>You're signed in as Admin for testing.</strong> You can sell tickets, raise funds and run voting contests from the buttons below — and your dashboard shows <strong>every</strong> event, fundraiser and voting contest on ShowFund, not just yours, so you can check everything in one place. You can also promote any event, invite door staff for any event, and close any contest.
+              <strong>You're signed in as Admin for testing.</strong> You can sell tickets, raise funds and run voting contests from the buttons below — and your dashboard shows <strong>every</strong> event, fundraiser and voting contest on Ticketzila, not just yours, so you can check everything in one place. You can also promote any event, invite door staff for any event, and close any contest.
             </p>
           )}
           {missingWanted && (
@@ -3218,7 +3216,7 @@ function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onG
 
         <section className="card-elev mt-5 rounded-[22px] p-6">
           <h2 className="font-display text-xl font-extrabold">Payout details</h2>
-          <p className="mt-1 text-sm text-[var(--dim)]">Where ShowFund should pay you — shared by your events and your fundraisers. In this test build, add a note like “Barclays ····4821” — never type a full bank account or card number here. Live payouts will use a verified provider.</p>
+          <p className="mt-1 text-sm text-[var(--dim)]">Where Ticketzila should pay you — shared by your events and your fundraisers. In this test build, add a note like “Barclays ····4821” — never type a full bank account or card number here. Live payouts will use a verified provider.</p>
           <label className="mt-3 grid gap-1 text-sm font-medium">Payout note
             <input {...FIELDS.updatePayoutDetails.payoutDetails} aria-label="Payout details" className="field rounded-xl border border-[var(--border)] bg-[var(--surface-alt)]/60 px-3.5 py-2.5" value={payoutDraft} onChange={(e) => { setPayoutDraft(e.target.value); setPayoutSaved(false); }} placeholder="e.g. Barclays ····4821" />
           </label>
@@ -3231,9 +3229,9 @@ function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onG
           <h2 className="font-display text-xl font-extrabold">What your account unlocks</h2>
           <ul className="mt-2 grid gap-2 text-sm leading-relaxed text-[var(--dim)]">
             <li>• One dashboard with three sections — <strong>My events</strong>, <strong>My fundraisers</strong> and <strong>My voting contests</strong> — switch between them any time.</li>
-            {canDo(account, "promoter") && <li>• Events: tickets sold, money taken, ShowFund fee (2% standard · 3% total if promoted), what you keep, promote toggles and per-event door staff with their own DOOR codes.</li>}
+            {canDo(account, "promoter") && <li>• Events: tickets sold, money taken, Ticketzila fee (2% standard · 3% total if promoted), what you keep, promote toggles and per-event door staff with their own DOOR codes.</li>}
             {canDo(account, "organiser") && <li>• Fundraisers: amount raised, donors, updates posted and payout details — donors can see a real organiser behind the cause.</li>}
-            {canDo(account, "organiser") && <li>• Voting contests: live standings, closing times (automatic, or close early), prepaid free-contest fees, and for paid contests the vote payments taken, ShowFund's 10% and what you keep.</li>}
+            {canDo(account, "organiser") && <li>• Voting contests: live standings, closing times (automatic, or close early), prepaid free-contest fees, and for paid contests the vote payments taken, Ticketzila's 10% and what you keep.</li>}
             <li>• Changed your mind about what you want to do? Change it in Settings above — same account, same listings.</li>
           </ul>
         </section>
@@ -3243,7 +3241,7 @@ function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onG
 
   return (
     <div className="mx-auto mt-6 max-w-2xl">
-      <h1 className="font-display text-4xl font-extrabold tracking-tight">Your ShowFund account</h1>
+      <h1 className="font-display text-4xl font-extrabold tracking-tight">Your Ticketzila account</h1>
       <p className="mt-1 text-[var(--dim)]">One account for everything. Tell us what you want to do and we'll set up your dashboard from that — and it's never locked in: you can add the other option later in settings, without registering again. Your listings stay on the public pages for everyone.</p>
       {pendingFlow && (
         <p role="status" className="mt-3 rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent-soft)] p-4 text-sm font-medium">
@@ -3265,7 +3263,7 @@ function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onG
         </div>
         <h2 id="admin-signin" className="font-display mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">Admin sign in</h2>
         <p className="mt-1.5 text-sm leading-relaxed text-[var(--on-ink-dim)]">
-          For the site owner testing ShowFund: your admin account is already made — no registration, just sign straight in with the admin email and password given to you when this test version was set up. As Admin you can sell tickets, raise funds and run voting contests, and your dashboard shows <strong className="text-[var(--on-ink)]">every</strong> event, fundraiser and contest on ShowFund, so you can test all of it in one place.
+          For the site owner testing Ticketzila: your admin account is already made — no registration, just sign straight in with the admin email and password given to you when this test version was set up. As Admin you can sell tickets, raise funds and run voting contests, and your dashboard shows <strong className="text-[var(--on-ink)]">every</strong> event, fundraiser and contest on Ticketzila, so you can test all of it in one place.
         </p>
         <form
           className="mt-4 grid gap-2.5"
@@ -3305,11 +3303,11 @@ function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onG
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border-2 p-4 ${wantSell ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-[var(--border)]"}`}>
                 <input type="checkbox" aria-label="I want to sell tickets" className="mt-1 h-5 w-5 shrink-0 accent-[var(--accent)]" checked={wantSell} onChange={(e) => setWantSell(e.target.checked)} />
-                <span><span className="font-display block font-extrabold">🎟️ Sell tickets</span><span className="mt-0.5 block text-sm text-[var(--dim)]">List events — paid tickets (ShowFund takes a cut of sales) or free-entry listings like weddings (prepaid) — promote shows, invite door staff.</span></span>
+                <span><span className="font-display block font-extrabold">🎟️ Sell tickets</span><span className="mt-0.5 block text-sm text-[var(--dim)]">List events — paid tickets (Ticketzila takes a cut of sales) or free-entry listings like weddings (prepaid) — promote shows, invite door staff.</span></span>
               </label>
               <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border-2 p-4 ${wantRaise ? "border-[var(--gold)] bg-[var(--gold-soft)]" : "border-[var(--border)]"}`}>
                 <input type="checkbox" aria-label="I want to raise funds" className="mt-1 h-5 w-5 shrink-0 accent-[var(--gold)]" checked={wantRaise} onChange={(e) => setWantRaise(e.target.checked)} />
-                <span><span className="font-display block font-extrabold">💛 Raise funds + Voting</span><span className="mt-0.5 block text-sm text-[var(--dim)]">Start fundraisers — Share the Raise (5% of donations) or Prepaid in Full (keep 100%) — post updates, track donations and donors, and run voting contests (free votes prepaid by you, or paid votes with a 10% ShowFund cut).</span></span>
+                <span><span className="font-display block font-extrabold">💛 Raise funds + Voting</span><span className="mt-0.5 block text-sm text-[var(--dim)]">Start fundraisers — Share the Raise (5% of donations) or Prepaid in Full (keep 100%) — post updates, track donations and donors, and run voting contests (free votes prepaid by you, or paid votes with a 10% Ticketzila cut).</span></span>
               </label>
             </div>
             {wantSell && wantRaise && <p role="status" className="mt-2 text-sm font-semibold text-[var(--green)]">Both — one account, one dashboard with My events, My fundraisers and My voting contests.</p>}
@@ -3320,7 +3318,7 @@ function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onG
         </label>
         <label className="mt-3 grid gap-1 text-sm font-medium">PIN (4–6 digits)
           <input {...FIELDS.loginAccount.pin} inputMode="numeric" aria-label="Account PIN" className="field rounded-xl border border-[var(--border)] bg-[var(--surface-alt)]/60 px-3.5 py-2.5" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="e.g. 2468" />
-          <span className="text-xs font-normal text-[var(--dim)]">Test-build sign-in: your PIN is stored hashed, never in plain text. Live ShowFund will use full email + password / magic-link sign-in.</span>
+          <span className="text-xs font-normal text-[var(--dim)]">Test-build sign-in: your PIN is stored hashed, never in plain text. Live Ticketzila will use full email + password / magic-link sign-in.</span>
         </label>
         {mode === "register" && (
           <label className="mt-3 grid gap-1 text-sm font-medium">Payout note (optional)
@@ -3331,7 +3329,7 @@ function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onG
           <div className="mt-5 flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-alt)]/60 p-4">
             <input id="agree-terms" type="checkbox" aria-label="I agree to the Terms and Conditions" className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-[var(--accent)]" checked={agreedToTerms} onChange={(e) => setAgreedToTerms(e.target.checked)} />
             <span className="text-sm leading-relaxed"><label htmlFor="agree-terms" className="cursor-pointer">I agree to the</label>{" "}
-              <button type="button" onClick={onGoTerms} className="font-bold text-[var(--accent)] underline underline-offset-2" aria-label="Read the ShowFund Terms and Conditions">Terms and Conditions</button>
+              <button type="button" onClick={onGoTerms} className="font-bold text-[var(--accent)] underline underline-offset-2" aria-label="Read the Ticketzila Terms and Conditions">Terms and Conditions</button>
               . <span className="text-[var(--dim)]">What you've typed so far is kept while you read them.</span>
             </span>
           </div>
@@ -3392,7 +3390,7 @@ function Leaderboards({ onOpenEvent, onOpenCampaign, onOpenContest }: { onOpenEv
 
       <div className="mt-4 grid gap-5 lg:grid-cols-2">
         <div className="relative overflow-hidden rounded-[26px] p-5 shadow-[var(--shadow-lift)] sm:p-6" style={{ background: "var(--grad-ink)" }}>
-          <div className="motion-orb right-[-30px] top-[-50px] h-40 w-40 bg-[#dd8f1c]/30" aria-hidden />
+          <div className="motion-orb right-[-30px] top-[-50px] h-40 w-40 bg-[#10b981]/30" aria-hidden />
           <div className="relative text-[var(--on-ink)]">
             <p className="flex items-center gap-2 font-display text-lg font-extrabold">🏆 Highest fund raised this week</p>
             <p className="mt-0.5 text-[13px] text-[var(--on-ink-dim)]">Top fundraisers by money raised in the last 7 days — the board resets as the week rolls on, so new causes can climb it.</p>
@@ -3423,7 +3421,7 @@ function Leaderboards({ onOpenEvent, onOpenCampaign, onOpenContest }: { onOpenEv
         </div>
 
         <div className="card-elev relative overflow-hidden rounded-[26px] p-5 shadow-[var(--shadow-lift)] sm:p-6">
-          <div className="motion-orb left-[55%] top-[-60px] h-40 w-40 bg-[#e63b21]/20" aria-hidden />
+          <div className="motion-orb left-[55%] top-[-60px] h-40 w-40 bg-[#0d9488]/20" aria-hidden />
           <div className="relative">
             <p className="flex items-center gap-2 font-display text-lg font-extrabold">🔥 Viral events — trending now</p>
             <p className="mt-0.5 text-[13px] text-[var(--dim)]">Shows with the most tickets sold this week and the most eyes on them. Sell fast, climb fast.</p>
@@ -3520,7 +3518,7 @@ function timeGreeting(): string {
 // today?" prompt with frosted-glass pill chips (the three sections plus
 // the event categories), and frosted-glass spotlight cards on the right —
 // the featured show and a live contest or top fundraiser — each with a
-// white pill action button. ShowFund's own sections all continue below it
+// white pill action button. Ticketzila's own sections all continue below it
 // unchanged; this is the polished front door, not a new layout.
 function HomeWelcome({
   hero,
@@ -3548,7 +3546,7 @@ function HomeWelcome({
     : 0;
 
   return (
-    <section aria-label="Welcome to ShowFund" className="relative mt-5 overflow-hidden rounded-[28px] shadow-[var(--shadow-lift)] ring-1 ring-black/20">
+    <section aria-label="Welcome to Ticketzila" className="relative mt-5 overflow-hidden rounded-[28px] shadow-[var(--shadow-lift)] ring-1 ring-black/20">
       <img
         src={festivalSunsetImg}
         alt="A festival crowd facing a glowing stage under a dramatic orange sunset sky"
@@ -3803,7 +3801,7 @@ function HomePage({ onOpen, onOpenCampaign, onOpenContest, onGoTab, onPickCatego
       <MotionTicker />
 
       {/* Explore — one card per section, each loading its own page. */}
-      <section aria-label="Explore ShowFund" className="mt-10">
+      <section aria-label="Explore Ticketzila" className="mt-10">
         <h2 className="font-display text-[28px] font-extrabold leading-none tracking-tight">What do you want to do?</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           {([
@@ -3873,7 +3871,7 @@ function EventsHome({ onOpen, category, onPickCategory }: { onOpen: (id: number)
   const [query, setQuery] = useState("");
   // Visitor filter only: do I need a ticket, or is it free entry? It says
   // nothing about how the listing was paid for — that is between the
-  // organiser and ShowFund.
+  // organiser and Ticketzila.
   const [typeFilter, setTypeFilter] = useState<"all" | "ticketed" | "publicity">("all");
   const [visible, setVisible] = useState(9);
   const events = useQuery({
@@ -5186,7 +5184,7 @@ function PrintableReceipt({ result }: { result: DonationResult }) {
           margin: 0,
         }}
       >
-        Official donation receipt · ShowFund
+        Official donation receipt · Ticketzila
       </p>
       <h1 style={{ fontSize: 30, margin: "8px 0" }}>
         Thank you, {d.donorName === "Anonymous" ? "friend" : d.donorName}!
@@ -5290,7 +5288,7 @@ const PUBLICITY_PACKAGES = [
 ] as const;
 
 // Fundraising's two ways to list mirror voting's: Share the Raise is
-// Pay As You Earn (ShowFund takes FUNDRAISER_CUT_PCT of donations, nothing
+// Pay As You Earn (Ticketzila takes FUNDRAISER_CUT_PCT of donations, nothing
 // upfront); Prepaid in Full is Prepay & Keep It All (one of these one-off
 // packages is prepaid and the organiser keeps 100% of donations).
 export const FUNDRAISER_CUT_PCT = 5;
@@ -5786,7 +5784,7 @@ function CreateEventForm({
       <p className="mt-1 text-[var(--dim)]">
         {listingType === "publicity"
           ? "No tickets to sell — a wedding, a party, a service, an open day? Prepay a one-off listing fee and people can find it here. Guests just turn up on the day — entry is sorted at the venue."
-          : "List the show, set your ticket types and prices, and start collecting money. Every buyer gets a QR-code ticket for the door. You pay nothing upfront — ShowFund takes a small cut of sales."}
+          : "List the show, set your ticket types and prices, and start collecting money. Every buyer gets a QR-code ticket for the door. You pay nothing upfront — Ticketzila takes a small cut of sales."}
       </p>
       {canDo(account, "promoter") ? (
         <p role="status" className="mt-3 rounded-2xl bg-[var(--green-soft)] px-4 py-3 text-sm font-medium text-[var(--green)]">Listing as <strong>{account.displayName}</strong> — this event will be tied to your account and appear under My events in your dashboard.</p>
@@ -5822,7 +5820,7 @@ function CreateEventForm({
           <span className="font-display text-base font-extrabold">🎟️ Paid tickets</span>
           <span className="mt-0.5 block text-sm font-bold text-[var(--accent)]">Pay As You Earn</span>
           <span className="mt-0.5 block text-sm text-[var(--dim)]">
-            Ticket types, prices and QR codes for the door. Nothing to pay upfront — ShowFund takes <strong className="text-[var(--text)]">2% of ticket sales</strong> (3% total if promoted) and you keep the rest.
+            Ticket types, prices and QR codes for the door. Nothing to pay upfront — Ticketzila takes <strong className="text-[var(--text)]">2% of ticket sales</strong> (3% total if promoted) and you keep the rest.
           </span>
         </button>
         <button
@@ -6089,7 +6087,7 @@ function CreateCampaignForm({
         </div>
       )}
       <h2 className="font-display mt-6 text-[22px] font-bold tracking-tight">How is it paid for?</h2>
-      <p className="text-sm text-[var(--dim)]">Fundraisers use ShowFund's two ways to list. Your choice is badged on the fundraiser page, so donors can see it before they give.</p>
+      <p className="text-sm text-[var(--dim)]">Fundraisers use Ticketzila's two ways to list. Your choice is badged on the fundraiser page, so donors can see it before they give.</p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2" role="group" aria-label="Fundraiser fee plan">
         <button
           type="button"
@@ -6099,7 +6097,7 @@ function CreateCampaignForm({
         >
           <span className="font-display text-base font-extrabold">🤝 Share the Raise</span>
           <span className="mt-0.5 block text-sm font-bold text-[var(--gold)]">Pay As You Earn</span>
-          <span className="mt-0.5 block text-sm text-[var(--dim)]"><strong className="text-[var(--text)]">Nothing to pay upfront.</strong> ShowFund takes <strong className="text-[var(--text)]">{FUNDRAISER_CUT_PCT}% of the donations</strong> as they come in — you receive the rest. Best when you're not sure how much you'll raise.</span>
+          <span className="mt-0.5 block text-sm text-[var(--dim)]"><strong className="text-[var(--text)]">Nothing to pay upfront.</strong> Ticketzila takes <strong className="text-[var(--text)]">{FUNDRAISER_CUT_PCT}% of the donations</strong> as they come in — you receive the rest. Best when you're not sure how much you'll raise.</span>
         </button>
         <button
           type="button"
@@ -6153,7 +6151,7 @@ function CreateCampaignForm({
       {feeModel === "prepaid" ? (
         <>
           <h2 className="font-display mt-8 text-[22px] font-bold tracking-tight">Prepay the listing fee</h2>
-          <p className="text-sm text-[var(--dim)]">Prepaid in Full fundraisers are only listed once this one-off fee is paid. After that, every donation is yours — ShowFund takes nothing from what you raise.</p>
+          <p className="text-sm text-[var(--dim)]">Prepaid in Full fundraisers are only listed once this one-off fee is paid. After that, every donation is yours — Ticketzila takes nothing from what you raise.</p>
           <div className="mt-3 grid gap-2" role="radiogroup" aria-label="Prepaid in Full package">
             {FUNDRAISER_PACKAGES.map((pkg) => (
               <button
@@ -6182,7 +6180,7 @@ function CreateCampaignForm({
         <div className="mt-8 rounded-2xl border border-[var(--gold)]/40 bg-[var(--gold-soft)] p-5">
           <h2 className="font-display text-lg font-extrabold">No upfront fee on Share the Raise</h2>
           <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-            You pay nothing now. As donations come in, ShowFund takes {FUNDRAISER_CUT_PCT}% of each one and you receive the rest — on a {money(Math.round(Number(goal || 0) * 100))} goal fully raised, that's {money(Math.round(Number(goal || 0) * 100 * FUNDRAISER_CUT_PCT / 100))} in fees and {money(Math.round(Number(goal || 0) * 100 * (100 - FUNDRAISER_CUT_PCT) / 100))} to your cause. Your dashboard shows the running totals. (Test version: donations are demo donations, no real money moves.)
+            You pay nothing now. As donations come in, Ticketzila takes {FUNDRAISER_CUT_PCT}% of each one and you receive the rest — on a {money(Math.round(Number(goal || 0) * 100))} goal fully raised, that's {money(Math.round(Number(goal || 0) * 100 * FUNDRAISER_CUT_PCT / 100))} in fees and {money(Math.round(Number(goal || 0) * 100 * (100 - FUNDRAISER_CUT_PCT) / 100))} to your cause. Your dashboard shows the running totals. (Test version: donations are demo donations, no real money moves.)
           </p>
         </div>
       )}
@@ -6238,7 +6236,7 @@ function EligibilityGuide() {
     <section aria-label="Who can vote, and what a real election would need" className="card-elev mt-10 rounded-[26px] p-6 sm:p-8">
       <h2 className="font-display text-2xl font-extrabold tracking-tight">Who can vote? Restricting voters, explained</h2>
       <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-[var(--dim)]">
-        Every ShowFund contest states its rule on its page, and the rule is enforced when a vote is cast — not just written down.
+        Every Ticketzila contest states its rule on its page, and the rule is enforced when a vote is cast — not just written down.
         The organiser picks one of four levels when listing:
       </p>
       <div className="mt-4 grid gap-3 md:grid-cols-2">
@@ -6263,10 +6261,10 @@ function EligibilityGuide() {
             </ul>
           </div>
           <div>
-            <p className="font-bold text-[var(--text)]">Where ShowFund stands</p>
+            <p className="font-bold text-[var(--text)]">Where Ticketzila stands</p>
             <p className="mt-1.5">
-              ShowFund's <strong>Registered voters only</strong> mode is the same shape — a fixed list, one vote per person on it — but the list is the organiser's own,
-              and ShowFund does not check government ID or any official register. That is right for talent shows, awards, school, club and community votes.
+              Ticketzila's <strong>Registered voters only</strong> mode is the same shape — a fixed list, one vote per person on it — but the list is the organiser's own,
+              and Ticketzila does not check government ID or any official register. That is right for talent shows, awards, school, club and community votes.
               It is <strong>not</strong> a system for a binding national or local government election: for that, the electoral authority's register and certified ID
               verification would have to be connected and the process legally approved first.
             </p>
@@ -6690,7 +6688,7 @@ function ContestDetail({ id, onBack }: { id: number; onBack: () => void }) {
                     <div>
                       <p className="text-sm font-medium">Pay for your votes by card</p>
                       <CardPaymentFields idPrefix="vote-card" value={cardPayment} onChange={setCardPayment} submitted={cardSubmitted} />
-                      <p className="mt-1.5 text-xs text-[var(--dim)]">Test checkout: card details are checked in your browser only, never sent to or stored on ShowFund, and no real payment is taken. Your votes count as soon as the checks pass.</p>
+                      <p className="mt-1.5 text-xs text-[var(--dim)]">Test checkout: card details are checked in your browser only, never sent to or stored on Ticketzila, and no real payment is taken. Your votes count as soon as the checks pass.</p>
                     </div>
                   )}
                 </>
@@ -6877,7 +6875,7 @@ function CreateContestForm({
       </div>
 
       <h2 className="font-display mt-8 text-[22px] font-bold tracking-tight">Free vote or paid vote?</h2>
-      <p className="text-sm text-[var(--dim)]">Contests use ShowFund's two ways to list. This decides what voters see — and how the contest is paid for. It is shown clearly on the contest page and in the leaderboards.</p>
+      <p className="text-sm text-[var(--dim)]">Contests use Ticketzila's two ways to list. This decides what voters see — and how the contest is paid for. It is shown clearly on the contest page and in the leaderboards.</p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2" role="group" aria-label="Vote type">
         <button
           type="button"
@@ -6897,14 +6895,14 @@ function CreateContestForm({
         >
           <span className="font-display text-base font-extrabold">💷 Paid vote</span>
           <span className="mt-0.5 block text-sm font-bold text-[var(--gold)]">Pay As You Earn</span>
-          <span className="mt-0.5 block text-sm text-[var(--dim)]"><strong className="text-[var(--text)]">No upfront fee.</strong> Voters pay per vote before their votes count, and can buy several at once. ShowFund takes <strong className="text-[var(--text)]">{PAID_VOTE_COMMISSION_PCT}% of the vote payments</strong> — you keep {100 - PAID_VOTE_COMMISSION_PCT}%.</span>
+          <span className="mt-0.5 block text-sm text-[var(--dim)]"><strong className="text-[var(--text)]">No upfront fee.</strong> Voters pay per vote before their votes count, and can buy several at once. Ticketzila takes <strong className="text-[var(--text)]">{PAID_VOTE_COMMISSION_PCT}% of the vote payments</strong> — you keep {100 - PAID_VOTE_COMMISSION_PCT}%.</span>
         </button>
       </div>
       {voteType === "paid" && (
         <label className="mt-3 grid max-w-xs gap-1 text-sm font-medium">
           Price per vote (£)
           <input aria-label="Price per vote in pounds" inputMode="decimal" className={inputCls} value={votePrice} onChange={(e) => setVotePrice(e.target.value)} />
-          <span className="text-xs font-normal text-[var(--dim)]">Every {money(Math.round(Number(votePrice || 0) * 100))} vote payment: you keep {money(Math.round(Number(votePrice || 0) * 100 * (100 - PAID_VOTE_COMMISSION_PCT) / 100))}, ShowFund takes {money(Math.round(Number(votePrice || 0) * 100 * PAID_VOTE_COMMISSION_PCT / 100))} ({PAID_VOTE_COMMISSION_PCT}%).</span>
+          <span className="text-xs font-normal text-[var(--dim)]">Every {money(Math.round(Number(votePrice || 0) * 100))} vote payment: you keep {money(Math.round(Number(votePrice || 0) * 100 * (100 - PAID_VOTE_COMMISSION_PCT) / 100))}, Ticketzila takes {money(Math.round(Number(votePrice || 0) * 100 * PAID_VOTE_COMMISSION_PCT / 100))} ({PAID_VOTE_COMMISSION_PCT}%).</span>
         </label>
       )}
 
@@ -7007,9 +7005,9 @@ function CreateContestForm({
         <div className="mt-8 rounded-2xl border border-[var(--gold)]/40 bg-[var(--gold-soft)] p-5">
           <h2 className="font-display text-lg font-extrabold">No upfront fee for paid contests</h2>
           <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-            You pay nothing now. When voters buy votes at {money(Math.round(Number(votePrice || 0) * 100))} each, ShowFund takes {PAID_VOTE_COMMISSION_PCT}% of each
+            You pay nothing now. When voters buy votes at {money(Math.round(Number(votePrice || 0) * 100))} each, Ticketzila takes {PAID_VOTE_COMMISSION_PCT}% of each
             vote payment and you keep {100 - PAID_VOTE_COMMISSION_PCT}%. Your dashboard shows the running totals per contest — votes taken,
-            ShowFund's {PAID_VOTE_COMMISSION_PCT}%, and what you keep. (Test version: vote payments are demo payments, no real money moves.)
+            Ticketzila's {PAID_VOTE_COMMISSION_PCT}%, and what you keep. (Test version: vote payments are demo payments, no real money moves.)
           </p>
         </div>
       )}
@@ -7067,7 +7065,7 @@ function VotingDashboardView({ account, onNeedAccount, onOpenContest, onStartVot
       {data.isSuccess && list.length === 0 && (
         <div className="mt-6 rounded-[22px] border-2 border-dashed border-[var(--border-strong)] bg-[var(--surface)]/60 p-8 text-center">
           <p className="font-display text-lg font-extrabold">No contests yet</p>
-          <p className="mt-1 text-sm text-[var(--dim)]">Start one: Free vote contests are Prepay &amp; Keep It All (prepaid from £10); Paid vote contests are Pay As You Earn — no upfront fee, and ShowFund takes {PAID_VOTE_COMMISSION_PCT}% of vote payments.</p>
+          <p className="mt-1 text-sm text-[var(--dim)]">Start one: Free vote contests are Prepay &amp; Keep It All (prepaid from £10); Paid vote contests are Pay As You Earn — no upfront fee, and Ticketzila takes {PAID_VOTE_COMMISSION_PCT}% of vote payments.</p>
         </div>
       )}
       <div className="mt-5 grid gap-4">
@@ -7087,7 +7085,7 @@ function VotingDashboardView({ account, onNeedAccount, onOpenContest, onStartVot
             ) : (
               <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
                 <div className="rounded-xl bg-[var(--surface-alt)] px-2 py-2.5"><p className="font-display text-lg font-black">{money(c.grossVotePence)}</p><p className="text-[11px] font-bold uppercase tracking-wide text-[var(--dim)]">Vote payments</p></div>
-                <div className="rounded-xl bg-[var(--surface-alt)] px-2 py-2.5"><p className="font-display text-lg font-black">−{money(c.commissionPence)}</p><p className="text-[11px] font-bold uppercase tracking-wide text-[var(--dim)]">ShowFund {c.commissionPct}%</p></div>
+                <div className="rounded-xl bg-[var(--surface-alt)] px-2 py-2.5"><p className="font-display text-lg font-black">−{money(c.commissionPence)}</p><p className="text-[11px] font-bold uppercase tracking-wide text-[var(--dim)]">Ticketzila {c.commissionPct}%</p></div>
                 <div className="rounded-xl bg-[var(--gold-soft)] px-2 py-2.5"><p className="font-display text-lg font-black text-[var(--gold)]">{money(c.organiserNetPence)}</p><p className="text-[11px] font-bold uppercase tracking-wide text-[var(--dim)]">You keep</p></div>
               </div>
             )}
@@ -8086,10 +8084,10 @@ function OrganiserDashboardView({ account, onNeedAccount }: { account: AccountIt
                 </dl>
                 <p className="mt-3 flex flex-wrap items-center gap-2">
                   <CampaignPlanBadge campaign={c} />
-                  <span className="text-sm text-[var(--dim)]">{c.feeModel === "prepaid" ? `Listing fee ${money(c.listingFeePence)} prepaid — no fee is taken from donations.` : `ShowFund takes ${c.feeRatePct}% of donations as they come in.`}</span>
+                  <span className="text-sm text-[var(--dim)]">{c.feeModel === "prepaid" ? `Listing fee ${money(c.listingFeePence)} prepaid — no fee is taken from donations.` : `Ticketzila takes ${c.feeRatePct}% of donations as they come in.`}</span>
                 </p>
                 <dl className="mt-3 grid grid-cols-2 gap-2 rounded-2xl bg-[var(--surface-alt)]/60 p-3.5 text-sm">
-                  <div><dt className="text-[var(--dim)]">ShowFund fee{c.feeModel === "prepaid" ? " (prepaid — none from donations)" : ` (${c.feeRatePct}%)`}</dt><dd className="font-display text-base font-extrabold">{money(c.feePence)}</dd></div>
+                  <div><dt className="text-[var(--dim)]">Ticketzila fee{c.feeModel === "prepaid" ? " (prepaid — none from donations)" : ` (${c.feeRatePct}%)`}</dt><dd className="font-display text-base font-extrabold">{money(c.feePence)}</dd></div>
                   <div><dt className="text-[var(--dim)]">You receive</dt><dd className="font-display text-base font-extrabold text-[var(--green)]">{money(c.netPence)}</dd></div>
                 </dl>
                 <p className="mt-2 text-sm text-[var(--dim)]">Payout (demo ledger): {money(c.netPence)} payable to {account?.payoutDetails || "your payout details on the Account tab"} once live payouts are connected. Post updates from the fundraiser's own page so supporters see them straight away.</p>
@@ -8136,7 +8134,7 @@ function EventsDashboardView({ account, onNeedAccount, onOpen }: { account: Acco
   return (
     <div className="mx-auto mt-6 max-w-3xl">
       <h1 className="font-display text-4xl font-extrabold tracking-tight">My events</h1>
-      <p className="mt-1 text-[var(--dim)]">Every show tied to your promoter account: what's sold, what's been taken, the ShowFund fee, what you keep, and how many fans are through the door.</p>
+      <p className="mt-1 text-[var(--dim)]">Every show tied to your promoter account: what's sold, what's been taken, the Ticketzila fee, what you keep, and how many fans are through the door.</p>
       {byAccount ? (
         <p role="status" className="mt-4 rounded-2xl bg-[var(--green-soft)] px-4 py-3 text-sm font-medium text-[var(--green)]">Signed in as <strong>{account.displayName}</strong> — showing only your events. Your fundraisers live in the My fundraisers section of this same dashboard.</p>
       ) : (
@@ -8170,7 +8168,7 @@ function EventsDashboardView({ account, onNeedAccount, onOpen }: { account: Acco
               <p className="font-display text-3xl font-black">{totalSold}</p>
             </div>
             <div className="card-elev rounded-[22px] p-5">
-              <p className="text-sm text-[var(--dim)]">ShowFund fees · Free-entry fees prepaid</p>
+              <p className="text-sm text-[var(--dim)]">Ticketzila fees · Free-entry fees prepaid</p>
               <p className="font-display text-xl font-black">{money(totalFees)} <span className="text-sm font-bold text-[var(--dim)]">· {money(totalPublicityFees)}</span></p>
             </div>
           </div>
@@ -8203,7 +8201,7 @@ function EventsDashboardView({ account, onNeedAccount, onOpen }: { account: Acco
                       <div><dt className="text-[var(--dim)]">Checked in</dt><dd className="font-display text-lg font-extrabold">{event.checkedIn}</dd></div>
                     </dl>
                     <dl className="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-[var(--surface-alt)]/60 p-3.5 text-sm">
-                      <div><dt className="text-[var(--dim)]">ShowFund fee ({event.feeRatePct}%{event.promoted ? " total — promoted" : " standard"})</dt><dd className="font-display text-base font-extrabold">{money(event.feePence)}</dd></div>
+                      <div><dt className="text-[var(--dim)]">Ticketzila fee ({event.feeRatePct}%{event.promoted ? " total — promoted" : " standard"})</dt><dd className="font-display text-base font-extrabold">{money(event.feePence)}</dd></div>
                       <div><dt className="text-[var(--dim)]">You keep</dt><dd className="font-display text-base font-extrabold text-[var(--green)]">{money(event.netPence)}</dd></div>
                       <div><dt className="text-[var(--dim)]">Rate check</dt><dd className="text-[13px] font-semibold">{event.promoted ? "3% altogether — not 2% + 3%" : "2% — Promote to reach more fans at 3% total"}</dd></div>
                     </dl>
@@ -8281,7 +8279,7 @@ function PromoterDashboard({ account, section, onSectionChange, onAccountChange,
         <p className="text-sm text-[var(--dim)]">Signed in as <strong className="text-[var(--text)]">{account.displayName}</strong> · {roleLabel(account)} · One dashboard for everything.</p>
         {isAdmin(account) && (
           <p role="status" className="mt-3 rounded-2xl border border-[var(--gold)]/50 bg-[var(--gold-soft)] px-4 py-3 text-sm font-medium leading-relaxed">
-            🛡️ <strong>Admin view — for testing:</strong> the three sections below show <strong>every</strong> event, fundraiser and voting contest on ShowFund, not just the ones you created, and you can promote any event, invite door staff for any event, and close any contest.
+            🛡️ <strong>Admin view — for testing:</strong> the three sections below show <strong>every</strong> event, fundraiser and voting contest on Ticketzila, not just the ones you created, and you can promote any event, invite door staff for any event, and close any contest.
           </p>
         )}
         <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Dashboard sections">

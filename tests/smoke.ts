@@ -246,7 +246,7 @@ const camp = await call("createCampaign", {
   organiserAccountId: accountId,
   category: "Community",
   beneficiary: "The smoke test",
-  causeLine: "raising the funds to test ShowFund hosting",
+  causeLine: "raising the funds to test Ticketzila hosting",
   story: "A test story.",
   feeModel: "share",
   listingFeePence: 0,

@@ -28,8 +28,8 @@
 :root {
   color-scheme: light dark;
   --bg: #f6f4f0;
-  --bg-grad: radial-gradient(1200px 500px at 85% -80px, rgba(230, 59, 33, 0.07), transparent 60%),
-    radial-gradient(900px 420px at -10% 120px, rgba(233, 161, 59, 0.08), transparent 55%),
+  --bg-grad: radial-gradient(1200px 500px at 85% -80px, rgba(16, 185, 129, 0.08), transparent 60%),
+    radial-gradient(900px 420px at -10% 120px, rgba(13, 148, 136, 0.09), transparent 55%),
     #f6f4f0;
   --surface: #ffffff;
   --surface-alt: #efece6;
@@ -38,15 +38,15 @@
   --dim: #6e655c;
   --border: #e6dfd3;
   --border-strong: #d8cfbf;
-  --accent: #e63b21;
-  --accent-deep: #c22a12;
+  --accent: #0d9488;
+  --accent-deep: #0f766e;
   --accent-ink: #ffffff;
-  --accent-soft: #fdeee9;
-  --gold: #dd8f1c;
-  --gold-bright: #f0b04a;
-  --gold-soft: #fdf3e0;
-  --green: #178a52;
-  --green-soft: #e2f3e9;
+  --accent-soft: #dcf5ef;
+  --gold: #10b981;
+  --gold-bright: #34d399;
+  --gold-soft: #d1fae5;
+  --green: #059669;
+  --green-soft: #d1fae5;
   --red-soft: #fdeae7;
   --ink: #16130f;
   --ink-2: #221d17;
@@ -55,12 +55,12 @@
   --radius: 18px;
   --shadow-card: 0 1px 2px rgba(22, 19, 15, 0.05), 0 8px 24px -12px rgba(22, 19, 15, 0.12);
   --shadow-lift: 0 2px 4px rgba(22, 19, 15, 0.06), 0 20px 44px -16px rgba(22, 19, 15, 0.22);
-  --shadow-pop: 0 12px 32px -10px rgba(230, 59, 33, 0.45);
-  --shadow-gold: 0 12px 32px -10px rgba(221, 143, 28, 0.5);
-  --grad-accent: linear-gradient(135deg, #ff5a36 0%, #e63b21 52%, #c22a12 100%);
-  --grad-gold: linear-gradient(135deg, #f7c05e 0%, #e9a13b 55%, #dd8f1c 100%);
+  --shadow-pop: 0 12px 32px -10px rgba(13, 148, 136, 0.45);
+  --shadow-gold: 0 12px 32px -10px rgba(16, 185, 129, 0.5);
+  --grad-accent: linear-gradient(135deg, #10b981 0%, #0d9488 52%, #0f766e 100%);
+  --grad-gold: linear-gradient(135deg, #34d399 0%, #10b981 55%, #059669 100%);
   --grad-ink: linear-gradient(155deg, #2a231b 0%, #16130f 58%, #100d0a 100%);
-  --grad-progress: linear-gradient(90deg, #f7c05e, #e9a13b 60%, #dd8f1c);
+  --grad-progress: linear-gradient(90deg, #34d399, #10b981 60%, #0d9488);
   --space-surface: var(--surface);
   --space-surface-alt: var(--surface-alt);
   --space-muted: var(--dim);
@@ -71,8 +71,8 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #100e0b;
-    --bg-grad: radial-gradient(1200px 500px at 85% -80px, rgba(255, 90, 54, 0.1), transparent 60%),
-      radial-gradient(900px 420px at -10% 120px, rgba(240, 176, 74, 0.07), transparent 55%),
+    --bg-grad: radial-gradient(1200px 500px at 85% -80px, rgba(45, 212, 191, 0.10), transparent 60%),
+      radial-gradient(900px 420px at -10% 120px, rgba(16, 185, 129, 0.08), transparent 55%),
       #100e0b;
     --surface: #1c1915;
     --surface-alt: #26221c;
@@ -81,15 +81,15 @@
     --dim: #ada194;
     --border: #332d25;
     --border-strong: #453d31;
-    --accent: #ff5a36;
-    --accent-deep: #ff7a5c;
+    --accent: #2dd4bf;
+    --accent-deep: #5eead4;
     --accent-ink: #1b140e;
-    --accent-soft: #3a1d14;
-    --gold: #f0b04a;
-    --gold-bright: #f7c05e;
-    --gold-soft: #33270f;
-    --green: #4cc084;
-    --green-soft: #14301f;
+    --accent-soft: #134e4a;
+    --gold: #34d399;
+    --gold-bright: #6ee7b7;
+    --gold-soft: #064e3b;
+    --green: #34d399;
+    --green-soft: #064e3b;
     --red-soft: #3a1710;
     --ink: #0b0908;
     --ink-2: #171310;
@@ -97,7 +97,7 @@
     --on-ink-dim: #a99a86;
     --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 28px -12px rgba(0, 0, 0, 0.55);
     --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.45), 0 24px 48px -16px rgba(0, 0, 0, 0.65);
-    --shadow-pop: 0 12px 32px -10px rgba(255, 90, 54, 0.4);
+    --shadow-pop: 0 12px 32px -10px rgba(45, 212, 191, 0.4);
   }
 }
 
@@ -255,7 +255,7 @@ body {
 }
 .progress-fill {
   background: var(--grad-progress);
-  box-shadow: 0 2px 10px -2px rgba(221, 143, 28, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  box-shadow: 0 2px 10px -2px rgba(16, 185, 129, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.5);
   transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -466,13 +466,13 @@ input[type="search"]::-webkit-search-cancel-button {
   width: 180px;
   height: 160%;
   pointer-events: none;
-  background: linear-gradient(to bottom, rgba(247, 192, 94, 0.22), rgba(247, 192, 94, 0.05) 55%, transparent 80%);
+  background: linear-gradient(to bottom, rgba(52, 211, 153, 0.22), rgba(52, 211, 153, 0.05) 55%, transparent 80%);
   clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
   filter: blur(2px);
   animation: sf-beam 9s ease-in-out infinite;
 }
 .motion-beam-alt {
-  background: linear-gradient(to bottom, rgba(255, 90, 54, 0.2), rgba(255, 90, 54, 0.04) 55%, transparent 80%);
+  background: linear-gradient(to bottom, rgba(45, 212, 191, 0.2), rgba(45, 212, 191, 0.04) 55%, transparent 80%);
   animation-name: sf-beam-alt;
   animation-duration: 11s;
 }
@@ -544,7 +544,7 @@ input[type="search"]::-webkit-search-cancel-button {
   height: 2px;
   border-radius: 999px;
   background: var(--accent);
-  box-shadow: 0 0 10px 2px rgba(230, 59, 33, 0.55);
+  box-shadow: 0 0 10px 2px rgba(13, 148, 136, 0.55);
   animation: sf-scan 3.6s ease-in-out infinite;
   pointer-events: none;
 }
