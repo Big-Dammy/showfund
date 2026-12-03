@@ -371,6 +371,30 @@ export const FIELDS = {
       "required": true
     }
   },
+  "endEvent": {
+    "eventId": {
+      "max": 9007199254740991,
+      "type": "number",
+      "required": true
+    },
+    "accountId": {
+      "max": 9007199254740991,
+      "type": "number",
+      "required": true
+    }
+  },
+  "endCampaign": {
+    "campaignId": {
+      "max": 9007199254740991,
+      "type": "number",
+      "required": true
+    },
+    "accountId": {
+      "max": 9007199254740991,
+      "type": "number",
+      "required": true
+    }
+  },
   "getLeaderboards": {},
   "inviteDoorStaff": {
     "eventId": {

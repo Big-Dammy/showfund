@@ -53,6 +53,7 @@ CREATE TABLE events (
   event_time text NOT NULL,
   description text DEFAULT '',
   image_key text DEFAULT '',
+  ended_at bigint,
   created_at bigint NOT NULL
 );
 
@@ -112,6 +113,7 @@ CREATE TABLE campaigns (
   listing_fee_status text NOT NULL DEFAULT 'none' CHECK (listing_fee_status IN ('none', 'paid')),
   goal_pence integer NOT NULL,
   image_key text DEFAULT '',
+  ended_at bigint,
   created_at bigint NOT NULL
 );
 

@@ -72,6 +72,7 @@ export const events = pgTable("events", {
   eventTime: text("event_time").notNull(), // HH:MM, promoter-local
   description: text("description").notNull().default(""),
   imageKey: text("image_key").notNull().default(""),
+  endedAt: timestampMs("ended_at"),
   createdAt: createdAt(),
 });
 
@@ -164,6 +165,7 @@ export const campaigns = pgTable("campaigns", {
     .default("none"),
   goalPence: integer("goal_pence").notNull(),
   imageKey: text("image_key").notNull().default(""),
+  endedAt: timestampMs("ended_at"),
   createdAt: createdAt(),
 });
 

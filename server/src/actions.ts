@@ -285,6 +285,7 @@ const eventOut = z.object({
   ticketsSold: z.number(),
   grossPence: z.number(),
   fromPricePence: z.number().nullable(),
+  endedAt: z.string().nullable(), // ISO timestamp when the promoter ended ticket sales early, or null
 });
 
 const ticketOut = z.object({
@@ -385,6 +386,7 @@ const campaignOut = z.object({
   donations: z.array(donationOut),
   topDonors: z.array(donationOut),
   updates: z.array(updateOut),
+  endedAt: z.string().nullable(), // ISO timestamp when the organiser ended the fundraiser early, or null
 });
 
 // ---------- helpers ----------
@@ -464,6 +466,7 @@ async function loadEvent(db: Db, eventId: number) {
     ticketsSold: active.length,
     grossPence,
     fromPricePence: prices.length ? Math.min(...prices) : null,
+    endedAt: event.endedAt ? event.endedAt.toISOString() : null,
   };
 }
 
@@ -534,6 +537,7 @@ async function loadCampaign(db: Db, campaignId: number, withDonations: boolean) 
       .slice(0, 5)
       .map(shape),
     updates,
+    endedAt: campaign.endedAt ? campaign.endedAt.toISOString() : null,
   };
 }
 
@@ -1325,6 +1329,11 @@ export const Actions = {
       const db = ctx.db<typeof schema>();
       const full = await loadEvent(db, args.eventId);
       if (!full) throw new Error("That event could not be found.");
+      if (full.endedAt) {
+        throw new Error(
+          "Ticket sales for this event have ended — the promoter ended sales early. Tickets already sold are still valid for entry.",
+        );
+      }
       if (full.listingType === "publicity") {
         throw new Error(
           "This is a free-entry listing — no tickets are sold for it. Just turn up on the day.",
@@ -1789,6 +1798,11 @@ export const Actions = {
         .limit(1);
       const campaign = campaignRows[0];
       if (!campaign) throw new Error("That fundraiser could not be found.");
+      if (campaign.endedAt) {
+        throw new Error(
+          "This fundraiser has ended — the organiser ended it early, so donations are closed. The final total raised stands.",
+        );
+      }
       const inserted = await db
         .insert(schema.donations)
         .values({
@@ -2311,6 +2325,53 @@ export const Actions = {
       if (!full) throw new Error("Event not found.");
       ctx.invalidateQueries();
       return { event: full };
+    },
+  }),
+
+  endEvent: defineAction({
+    description:
+      "Ends ticket sales for one of the promoter's events early. No new tickets can be bought after this — the buy form switches off and direct purchase calls are refused — but tickets already sold stay valid and can still be checked in at the door, and the event stays visible with its sales history. Irreversible.",
+    request: z.object({
+      eventId: z.number().int().positive(),
+      accountId: z.number().int().positive(),
+    }),
+    response: z.object({ event: eventOut }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const rows = await db.select().from(schema.events).where(eq(schema.events.id, args.eventId)).limit(1);
+      const ev = rows[0];
+      if (!ev) throw new Error("That event could not be found.");
+      if (ev.promoterAccountId != null && ev.promoterAccountId !== args.accountId && !(await isAdminId(db, args.accountId))) throw new Error("Only the promoter who owns this event can end its ticket sales.");
+      if (ev.endedAt) throw new Error("Ticket sales for this event have already ended.");
+      if (ev.listingType === "publicity") throw new Error("This is a free-entry listing — no tickets are sold for it, so there are no ticket sales to end.");
+      await db.update(schema.events).set({ endedAt: new Date() }).where(eq(schema.events.id, args.eventId));
+      const full = await loadEvent(db, args.eventId);
+      if (!full) throw new Error("endEvent: event vanished");
+      ctx.invalidateQueries();
+      return { event: full };
+    },
+  }),
+
+  endCampaign: defineAction({
+    description:
+      "Ends one of the organiser's fundraisers early. No new donations can be made after this — the donate form switches off and direct donation calls are refused — and the fundraiser closes at the amount raised so far, with the final total shown. Irreversible.",
+    request: z.object({
+      campaignId: z.number().int().positive(),
+      accountId: z.number().int().positive(),
+    }),
+    response: z.object({ campaign: campaignOut }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const rows = await db.select().from(schema.campaigns).where(eq(schema.campaigns.id, args.campaignId)).limit(1);
+      const campaign = rows[0];
+      if (!campaign) throw new Error("That fundraiser could not be found.");
+      if (campaign.organiserAccountId != null && campaign.organiserAccountId !== args.accountId && !(await isAdminId(db, args.accountId))) throw new Error("Only the organiser who owns this fundraiser can end it.");
+      if (campaign.endedAt) throw new Error("This fundraiser has already ended.");
+      await db.update(schema.campaigns).set({ endedAt: new Date() }).where(eq(schema.campaigns.id, args.campaignId));
+      const full = await loadCampaign(db, args.campaignId, true);
+      if (!full) throw new Error("endCampaign: fundraiser vanished");
+      ctx.invalidateQueries();
+      return { campaign: full };
     },
   }),
 

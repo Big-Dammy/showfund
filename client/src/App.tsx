@@ -1092,6 +1092,7 @@ const FAQ_GROUPS: { title: string; qas: { q: string; a: string }[] }[] = [
       { q: "What are the two ways to list an event?", a: "Paid tickets (Pay As You Earn): you sell tickets with QR codes for the door and pay nothing upfront — Ticketzila takes a cut of the ticket money instead, 2% of sales on a standard listing or 3% altogether on a promoted one. Free entry (Prepay & Keep It All): no tickets at all — for a wedding, party, service or open day, you prepay a one-off listing fee and guests just turn up. On the Events page you can filter between Paid tickets and Free entry." },
       { q: "What does it cost to sell tickets?", a: "Paid-tickets events are Pay As You Earn: Ticketzila takes 2% of ticket sales on a standard listing — no hidden service charges — or 3% altogether if the event is promoted. Your dashboard shows, per event, what was taken, the fee, and what you keep." },
       { q: "Can buyers find the venue easily?", a: "Yes. If you dropped a map pin, the event page and the checkout show a Venue & directions block with a mini map and a Get directions button (driving, walking or public transport) before the buyer pays, and the same directions are on their ticket." },
+      { q: "Can I end ticket sales early?", a: "Yes — from My events in your dashboard, press “End sales now” and confirm. No new tickets can be bought after that, and the event page says sales have ended. Tickets already sold stay valid and still scan at the door, and the event stays visible with its sales history. Ending sales can't be undone." },
     ],
   },
   {
@@ -1116,6 +1117,7 @@ const FAQ_GROUPS: { title: string; qas: { q: string; a: string }[] }[] = [
       { q: "What does it cost to run a fundraiser?", a: "Fundraisers use the same two ways to list as everything on Ticketzila. Share the Raise (Pay As You Earn): nothing to pay upfront, and Ticketzila takes 5% of the donations as they come in — your dashboard shows the amount raised, the 5% fee and what you receive. Prepaid in Full (Prepay & Keep It All): you prepay a one-off listing fee when you start — £10 Starter, £25 Standard or £50 Premium — and keep 100% of every donation." },
       { q: "How do I donate?", a: "Open the fundraiser, enter an amount and your card details, and donate. Your donation adds to the total raised straight away. You can donate anonymously, and you can leave a message for the organiser." },
       { q: "How do I know a fundraiser is progressing?", a: "Every fundraiser shows a progress bar of raised versus goal, a top-donors list, and updates posted by the organiser. The Leaderboards page also runs a Highest fund raised this week leaderboard, updated live from real donations." },
+      { q: "Can I end a fundraiser early?", a: "Yes — from My fundraisers in your dashboard, press “End fundraiser now” and confirm. Donations close straight away and the fundraiser finishes at the amount raised so far, which stays shown as its final total. Ending a fundraiser can't be undone." },
     ],
   },
   {
@@ -1325,6 +1327,7 @@ const TERMS_SECTIONS: { title: string; body: string[] }[] = [
     body: [
       "Events are listed one of two ways. Paid tickets (Pay As You Earn): the promoter sells tickets through Ticketzila and pays nothing upfront; Ticketzila's fee is 2% of ticket sales for a standard listing, taken from the takings. Free entry (Prepay & Keep It All): no tickets are sold — the listing is for an event guests simply turn up to, such as a wedding, party, service or open day. The promoter prepays one flat listing fee when listing — £15 (Listed), £35 (Boosted) or £75 (Headline) — keeps 100% of anything they take themselves, and entry on the day is the promoter's responsibility. Free-entry listings are labelled “Free entry” and appear on the Events page, where visitors can filter to them.",
       "A promoted listing pays 3% in total (not 2% + 3%). Promoted events are always labelled as promoted wherever they appear, including the home-page Promoted section and search. Fees are shown in the promoter's dashboard per event before and after promotion is switched on.",
+      "A promoter may end ticket sales for a paid-tickets event early from their dashboard (End sales now). After that no new tickets can be bought, and the event page says sales have ended; tickets already sold stay valid and can still be checked in at the door, and the event stays visible with its sales history. Ending sales is irreversible. Free-entry listings have no tickets, so there are no ticket sales to end.",
     ],
   },
   {
@@ -1333,6 +1336,7 @@ const TERMS_SECTIONS: { title: string; body: string[] }[] = [
       "Organisers describe their cause, beneficiary and goal when creating a fundraiser, and are responsible for the truth of what they publish and for using donations for the stated cause. Donations add to the fundraiser's total immediately and are shown with the donor's name (or as Anonymous) unless the donor chooses otherwise.",
       "Fundraisers are listed one of two ways, chosen when the fundraiser is created; the organiser's dashboard shows the plan and the running fee totals. Share the Raise (Pay As You Earn): nothing is paid upfront and Ticketzila takes 5% of donations as they come in; the organiser's dashboard shows the amount raised, the fee and the amount the organiser receives. Prepaid in Full (Prepay & Keep It All): the organiser prepays a one-off listing fee — £10 (Starter), £25 (Standard) or £50 (Premium) in this test version, a demo payment — and keeps 100% of donations. The fee plan cannot be changed once donations have been received.",
       "Organisers may post updates to their fundraiser page; updates must relate to the cause. Leaderboards on the Leaderboards page, including Highest fund raised this week, are calculated from recorded donations and ticket sales and may change as new donations and sales arrive.",
+      "An organiser may end a fundraiser early from their dashboard (End fundraiser now). After that no new donations can be made and the fundraiser closes at the amount raised so far, shown as its final total. Ending a fundraiser is irreversible.",
       "In this test version donations are demo donations — no real money is collected or paid out.",
     ],
   },
@@ -4054,6 +4058,11 @@ function EventCard({
               Sold out
             </span>
           )}
+          {event.endedAt && !publicity && (
+            <span className="absolute right-3 top-3 rounded-full bg-black/55 px-3 py-1 text-xs font-bold text-white backdrop-blur">
+              Sales ended
+            </span>
+          )}
           {publicity && (
             <span className="btn-gold absolute right-3 top-3 rounded-full px-3 py-1 text-xs font-extrabold">
               Free entry
@@ -4080,6 +4089,8 @@ function EventCard({
             <span className="font-display text-lg font-extrabold">
               {publicity
                 ? <span className="text-[15px] font-bold text-[var(--dim)]">Free entry — just turn up</span>
+                : event.endedAt
+                  ? <span className="text-[15px] font-bold text-[var(--dim)]">Sales ended — {event.ticketsSold} sold</span>
                 : event.fromPricePence != null
                   ? <>{money(event.fromPricePence)}<span className="ml-1 text-[13px] font-semibold text-[var(--dim)]">onwards</span></>
                   : "Tickets available"}
@@ -4197,6 +4208,9 @@ function EventDetail({
             )}
             {event.promoted && (
               <span className="btn-accent rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em]">★ Promoted</span>
+            )}
+            {event.endedAt && (
+              <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] backdrop-blur">Ticket sales ended</span>
             )}
           </div>
           <h1 className="font-display mt-3 text-4xl font-extrabold leading-[0.98] tracking-tight sm:text-5xl">
@@ -4341,6 +4355,23 @@ function EventDetail({
               />
             </div>
           </aside>
+        ) : event.endedAt ? (
+        <aside className="card-elev h-fit rounded-[22px] p-6 shadow-[var(--shadow-lift)] lg:sticky lg:top-32">
+          <span className="inline-block rounded-full bg-[var(--surface-alt)] px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-[var(--dim)]">
+            Ticket sales ended
+          </span>
+          <h2 className="font-display mt-3 text-[22px] font-bold tracking-tight">
+            Sales have ended for this event
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">
+            The promoter ended ticket sales early{event.endedAt ? ` on ${formatInstant(event.endedAt)}` : ""}, so no new
+            tickets can be bought here. Tickets already sold are still valid —
+            if you have one, bring its QR code to the door as normal.
+          </p>
+          <p className="mt-3 text-sm font-medium">
+            {event.ticketsSold} ticket{event.ticketsSold === 1 ? "" : "s"} sold in total.
+          </p>
+        </aside>
         ) : (
         <form
           className="card-elev h-fit rounded-[22px] p-6 shadow-[var(--shadow-lift)] lg:sticky lg:top-32"
@@ -4738,7 +4769,12 @@ function CampaignCard({
           <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.1em] text-white backdrop-blur">
             {campaign.category}
           </span>
-          {campaign.donorCount > 0 && (
+          {campaign.endedAt && (
+            <span className="absolute right-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-extrabold text-white backdrop-blur">
+              Ended — final total {money(campaign.raisedPence)}
+            </span>
+          )}
+          {campaign.donorCount > 0 && !campaign.endedAt && (
             <span className="btn-gold absolute right-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-extrabold">
               {campaign.donorCount} donor{campaign.donorCount === 1 ? "" : "s"}
             </span>
@@ -5003,6 +5039,21 @@ function CampaignDetail({
           </form>
         </div>
 
+        {data.endedAt ? (
+          <aside className="card-elev h-fit rounded-[22px] p-6 shadow-[var(--shadow-lift)] lg:sticky lg:top-32">
+            <span className="inline-block rounded-full bg-[var(--surface-alt)] px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-[var(--dim)]">
+              Fundraiser ended
+            </span>
+            <h2 className="font-display mt-3 text-[22px] font-bold tracking-tight">
+              This fundraiser has ended
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">
+              The organiser ended this fundraiser early{data.endedAt ? ` on ${formatInstant(data.endedAt)}` : ""}, so
+              donations are closed. It finished at <strong className="text-[var(--text)]">{money(data.raisedPence)}</strong> raised
+              from {data.donorCount} donor{data.donorCount === 1 ? "" : "s"} — that final total stands.
+            </p>
+          </aside>
+        ) : (
         <form
           className="card-elev h-fit rounded-[22px] p-6 shadow-[var(--shadow-lift)] lg:sticky lg:top-32"
           onSubmit={(e) => {
@@ -5104,6 +5155,7 @@ function CampaignDetail({
               : `Donate ${amount ? money(Math.round(Number(amount) * 100) || 0) : ""}`}
           </button>
         </form>
+        )}
       </div>
     </div>
   );
@@ -8026,8 +8078,17 @@ function EventStaffPanel({ eventId, accountId }: { eventId: number; accountId: n
 }
 
 function OrganiserDashboardView({ account, onNeedAccount }: { account: AccountItem | null; onNeedAccount: () => void }) {
+  const queryClient = useQueryClient();
   const [name, setName] = useState("");
   const [submitted, setSubmitted] = useState("");
+  const [dashError, setDashError] = useState("");
+  // Ending a fundraiser early: two-step confirm, since it can't be undone.
+  const [confirmEndId, setConfirmEndId] = useState<number | null>(null);
+  const endFundraiser = useMutation({
+    mutationFn: async (campaignId: number) => await api.endCampaign({ campaignId, accountId: account?.id ?? 0 }),
+    onSuccess: () => { setConfirmEndId(null); setDashError(""); queryClient.invalidateQueries({ queryKey: ["organiser-dashboard"] }); queryClient.invalidateQueries({ queryKey: ["campaigns"] }); queryClient.invalidateQueries({ queryKey: ["campaign"] }); queryClient.invalidateQueries({ queryKey: ["leaderboards"] }); },
+    onError: (e) => { setConfirmEndId(null); setDashError(e.message); },
+  });
   const byAccount = canDo(account, "organiser");
   const dash = useQuery({
     queryKey: ["organiser-dashboard", byAccount ? account.id : submitted],
@@ -8052,6 +8113,7 @@ function OrganiserDashboardView({ account, onNeedAccount }: { account: AccountIt
         </>
       )}
       {byAccount && <p role="status" className="mt-4 rounded-2xl bg-[var(--green-soft)] px-4 py-3 text-sm font-medium text-[var(--green)]">Signed in as <strong>{account.displayName}</strong> · Payout note: {account.payoutDetails || "not set yet — add it on the Account tab"}</p>}
+      {dashError && <p role="alert" className="mt-3 text-sm font-medium text-[var(--accent)]">{dashError}</p>}
       {(byAccount || submitted) && dash.isPending && <p className="mt-6 text-[var(--dim)]">Loading your fundraisers…</p>}
       {(byAccount || submitted) && dash.isSuccess && list.length === 0 && <p className="mt-6 rounded-[22px] border-2 border-dashed border-[var(--border-strong)] bg-[var(--surface)]/60 p-6 text-center">No fundraisers found yet. Use “Start a fundraiser” above to create the first one.</p>}
       {list.length > 0 && (
@@ -8073,7 +8135,7 @@ function OrganiserDashboardView({ account, onNeedAccount }: { account: AccountIt
           <div className="mt-5 grid gap-4">
             {list.map((c) => (
               <article key={c.id} className="card-elev rounded-[22px] p-5">
-                <h2 className="font-display text-lg font-extrabold">{c.title}</h2>
+                <h2 className="font-display flex flex-wrap items-center gap-2 text-lg font-extrabold">{c.title}{c.endedAt && <span className="rounded-full bg-[var(--surface-alt)] px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-[var(--dim)]">Ended{` · ${formatInstant(c.endedAt)}`}</span>}</h2>
                 <p className="text-sm text-[var(--dim)]">For {c.beneficiary} · {c.category}</p>
                 <div className="mt-3"><ProgressBar raisedPence={c.raisedPence} goalPence={c.goalPence} /></div>
                 <dl className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
@@ -8091,6 +8153,19 @@ function OrganiserDashboardView({ account, onNeedAccount }: { account: AccountIt
                   <div><dt className="text-[var(--dim)]">You receive</dt><dd className="font-display text-base font-extrabold text-[var(--green)]">{money(c.netPence)}</dd></div>
                 </dl>
                 <p className="mt-2 text-sm text-[var(--dim)]">Payout (demo ledger): {money(c.netPence)} payable to {account?.payoutDetails || "your payout details on the Account tab"} once live payouts are connected. Post updates from the fundraiser's own page so supporters see them straight away.</p>
+                {byAccount && !c.endedAt && (
+                  <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-[var(--border)] pt-3.5">
+                    {confirmEndId === c.id ? (
+                      <span className="flex flex-wrap items-center gap-2 text-sm">
+                        <strong>End this fundraiser? No new donations can be made — this can&apos;t be undone. It closes at {money(c.raisedPence)} raised.</strong>
+                        <button type="button" disabled={endFundraiser.isPending} onClick={() => endFundraiser.mutate(c.id)} className="rounded-full bg-red-700 px-4 py-2 font-display text-sm font-bold text-white disabled:opacity-50">Yes, end fundraiser now</button>
+                        <button type="button" onClick={() => setConfirmEndId(null)} className="chip-btn rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-semibold shadow-[var(--shadow-card)]">Keep it open</button>
+                      </span>
+                    ) : (
+                      <button type="button" disabled={endFundraiser.isPending} onClick={() => setConfirmEndId(c.id)} className="chip-btn rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-bold shadow-[var(--shadow-card)] disabled:opacity-50">End fundraiser now</button>
+                    )}
+                  </div>
+                )}
               </article>
             ))}
           </div>
@@ -8122,6 +8197,13 @@ function EventsDashboardView({ account, onNeedAccount, onOpen }: { account: Acco
     mutationFn: async (v: { eventId: number; promoted: boolean }) => await api.promoteEvent({ eventId: v.eventId, accountId: account?.id ?? 0, promoted: v.promoted }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["dashboard"] }); queryClient.invalidateQueries({ queryKey: ["events"] }); queryClient.invalidateQueries({ queryKey: ["leaderboards"] }); },
     onError: (e) => setDashError(e.message),
+  });
+  // Ending ticket sales early: two-step confirm, since it can't be undone.
+  const [confirmEndId, setConfirmEndId] = useState<number | null>(null);
+  const endSales = useMutation({
+    mutationFn: async (eventId: number) => await api.endEvent({ eventId, accountId: account?.id ?? 0 }),
+    onSuccess: () => { setConfirmEndId(null); setDashError(""); queryClient.invalidateQueries({ queryKey: ["dashboard"] }); queryClient.invalidateQueries({ queryKey: ["events"] }); queryClient.invalidateQueries({ queryKey: ["event"] }); queryClient.invalidateQueries({ queryKey: ["leaderboards"] }); },
+    onError: (e) => { setConfirmEndId(null); setDashError(e.message); },
   });
   const list = dash.data?.events ?? [];
   const totalGross = list.reduce((s, e) => s + e.grossPence, 0);
@@ -8178,7 +8260,7 @@ function EventsDashboardView({ account, onNeedAccount, onOpen }: { account: Acco
               <article key={event.id} className="card-elev rounded-[22px] p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h2 className="font-display flex flex-wrap items-center gap-2 text-lg font-extrabold">{event.title} {event.promoted && <span className="btn-accent rounded-full px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide">★ Promoted</span>}</h2>
+                    <h2 className="font-display flex flex-wrap items-center gap-2 text-lg font-extrabold">{event.title} {event.promoted && <span className="btn-accent rounded-full px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide">★ Promoted</span>}{event.endedAt && <span className="rounded-full bg-[var(--surface-alt)] px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-[var(--dim)]">Sales ended{event.endedAt ? ` · ${formatInstant(event.endedAt)}` : ""}</span>}</h2>
                     <p className="text-sm text-[var(--dim)]">{formatEventDate(event.eventDate, event.eventTime)} · {event.venue}, {event.city} · {event.viewCount} views</p>
                     <p className="mt-0.5 flex items-center gap-1 text-xs font-bold">
                       <PinIcon size={12} />
@@ -8212,8 +8294,19 @@ function EventsDashboardView({ account, onNeedAccount, onOpen }: { account: Acco
                     </ul>
                     {byAccount && (
                       <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-[var(--border)] pt-3.5">
-                        <button type="button" aria-pressed={event.promoted} disabled={promote.isPending} onClick={() => promote.mutate({ eventId: event.id, promoted: !event.promoted })} className={`rounded-full px-5 py-2.5 font-display text-sm font-bold disabled:opacity-50 ${event.promoted ? "border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]" : "btn-accent"}`}>{event.promoted ? "Stop promoting" : "⭐ Promote — 3% total fee"}</button>
+                        {!event.endedAt && <button type="button" aria-pressed={event.promoted} disabled={promote.isPending} onClick={() => promote.mutate({ eventId: event.id, promoted: !event.promoted })} className={`rounded-full px-5 py-2.5 font-display text-sm font-bold disabled:opacity-50 ${event.promoted ? "border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]" : "btn-accent"}`}>{event.promoted ? "Stop promoting" : "⭐ Promote — 3% total fee"}</button>}
                         <span className="text-sm text-[var(--dim)]">{event.promoted ? "Promoted: big homepage card, top of listings & search, Promoted label." : "Promotion puts this event in the homepage Promoted section with a bigger card."}</span>
+                        {!event.endedAt && (
+                          confirmEndId === event.id ? (
+                            <span className="flex flex-wrap items-center gap-2 text-sm">
+                              <strong>End sales? No new tickets can be sold — this can&apos;t be undone. Tickets already sold stay valid.</strong>
+                              <button type="button" disabled={endSales.isPending} onClick={() => endSales.mutate(event.id)} className="rounded-full bg-red-700 px-4 py-2 font-display text-sm font-bold text-white disabled:opacity-50">Yes, end sales now</button>
+                              <button type="button" onClick={() => setConfirmEndId(null)} className="chip-btn rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-semibold shadow-[var(--shadow-card)]">Keep selling</button>
+                            </span>
+                          ) : (
+                            <button type="button" disabled={endSales.isPending} onClick={() => setConfirmEndId(event.id)} className="chip-btn rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-bold shadow-[var(--shadow-card)] disabled:opacity-50">End sales now</button>
+                          )
+                        )}
                       </div>
                     )}
                   </>

@@ -239,6 +239,27 @@ ok("admin can check in any event's ticket", (adminChecked.ticket as AnyArgs).sta
 const bogus = await call("verifyTicket", { code: "TKT-XXXXX-XXXXX" });
 ok("verifyTicket: unknown code is not genuine", bogus.ticket === null, bogus);
 
+// --- ending ticket sales early (events) ---
+const notOwnerEnd = await callErr("endEvent", { eventId, accountId: accountId2 });
+ok("non-owner cannot end someone else's event", notOwnerEnd.includes("Only the promoter"), notOwnerEnd);
+const ended = await call("endEvent", { eventId, accountId });
+ok("owning promoter can end ticket sales early", (ended.event as AnyArgs).endedAt != null, ended.event);
+const buyAfterEnd = await callErr("buyTickets", {
+  eventId,
+  tierId: (event.tiers as AnyArgs[])[0]!.id as number,
+  quantity: 1,
+  buyerName: "Late Buyer",
+  buyerEmail: "late@example.com",
+  holderNames: ["Late Buyer"],
+});
+ok("ended event refuses new ticket purchases", buyAfterEnd.includes("have ended"), buyAfterEnd);
+const endAgain = await callErr("endEvent", { eventId, accountId });
+ok("ending an already-ended event is refused", endAgain.includes("already ended"), endAgain);
+// Tickets bought before the end stay valid: the second ticket from the
+// first purchase was never checked in, and the owner can still check it in.
+const stillValid = await call("checkInTicket", { code: bought[1]!.code as string, accountId });
+ok("ticket bought before sales ended can still be checked in", (stillValid.ticket as AnyArgs).status === "used", stillValid.ticket);
+
 // --- fundraisers ---
 const camp = await call("createCampaign", {
   title: "Smoke Test Fundraiser",
@@ -265,6 +286,22 @@ const donation = await call("donate", {
 ok("donate returns receipt + 5% share maths", typeof (donation.donation as AnyArgs).receiptCode === "string", donation);
 const campAfter = await call("getCampaign", { id: campaignId });
 ok("campaign raised total updates", (campAfter.campaign as AnyArgs).raisedPence === 2500, campAfter.campaign);
+
+// --- ending a fundraiser early ---
+const notOwnerEndCamp = await callErr("endCampaign", { campaignId, accountId: accountId2 });
+ok("non-owner cannot end someone else's fundraiser", notOwnerEndCamp.includes("Only the organiser"), notOwnerEndCamp);
+const endedCamp = await call("endCampaign", { campaignId, accountId });
+ok("owning organiser can end a fundraiser early", (endedCamp.campaign as AnyArgs).endedAt != null && (endedCamp.campaign as AnyArgs).raisedPence === 2500, endedCamp.campaign);
+const donateAfterEnd = await callErr("donate", {
+  campaignId,
+  donorName: "Late Donor",
+  amountPence: 1000,
+  message: "",
+  anonymous: false,
+});
+ok("ended fundraiser refuses new donations", donateAfterEnd.includes("has ended"), donateAfterEnd);
+const endCampAgain = await callErr("endCampaign", { campaignId, accountId });
+ok("ending an already-ended fundraiser is refused", endCampAgain.includes("already ended"), endCampAgain);
 
 // --- voting ---
 const now = Date.now();
