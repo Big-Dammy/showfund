@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Instrument+Serif:ital@0;1&display=swap');
 @import "tailwindcss";
 @import "tailwindcss-safe-area";
 
@@ -756,4 +756,46 @@ input[type="search"]::-webkit-search-cancel-button {
     background: #ffffff;
     color: #1b140e;
   }
+}
+
+/* ============================================================
+   TICKETZILA 90/100 REDESIGN — cinematic editorial system
+   ============================================================ */
+.font-serif-i { font-family: "Instrument Serif", Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: 0; }
+.tz-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent); }
+.tz-grad-text { background: linear-gradient(92deg,#6ee7b7,#2dd4bf 45%,#fbbf24); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tz-grain::before { content:""; position:absolute; inset:0; pointer-events:none; opacity:.5; mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.32'/%3E%3C/svg%3E"); }
+.tz-reveal { opacity:0; transform:translateY(34px); transition:opacity .9s cubic-bezier(.22,1,.36,1), transform .9s cubic-bezier(.22,1,.36,1); }
+.tz-reveal.in { opacity:1; transform:none; }
+.tz-reveal-l { opacity:0; transform:translateX(-40px); transition:opacity .9s cubic-bezier(.22,1,.36,1), transform .9s cubic-bezier(.22,1,.36,1); }
+.tz-reveal-l.in { opacity:1; transform:none; }
+.tz-reveal-r { opacity:0; transform:translateX(40px); transition:opacity .9s cubic-bezier(.22,1,.36,1), transform .9s cubic-bezier(.22,1,.36,1); }
+.tz-reveal-r.in { opacity:1; transform:none; }
+.tz-rail { display:flex; gap:1.25rem; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; padding-bottom:.5rem; }
+.tz-rail::-webkit-scrollbar { display:none; }
+.tz-rail > * { scroll-snap-align:start; }
+@keyframes tz-marquee-big { from{transform:translateX(0)} to{transform:translateX(-50%)} }
+.tz-marquee-big { overflow:hidden; }
+.tz-marquee-big-track { display:flex; width:max-content; animation:tz-marquee-big 36s linear infinite; }
+.tz-marquee-big:hover .tz-marquee-big-track { animation-play-state:paused; }
+.tz-outline-text { color:transparent; -webkit-text-stroke:1.5px color-mix(in srgb, var(--text) 55%, transparent); }
+.tz-tile { position:relative; overflow:hidden; border-radius:26px; isolation:isolate; }
+.tz-tile img { transition:transform 1.1s cubic-bezier(.22,1,.36,1); }
+.tz-tile:hover img { transform:scale(1.08); }
+.tz-tile::after { content:""; position:absolute; inset:0; background:linear-gradient(to top,rgba(5,10,8,.88),rgba(5,10,8,.15) 55%,transparent); z-index:1; }
+.tz-tile > .tz-tile-body { position:absolute; z-index:2; }
+@keyframes tz-shimmer { from{background-position:200% 0} to{background-position:-200% 0} }
+.tz-progress-anim { background:linear-gradient(90deg,#34d399,#2dd4bf,#fbbf24,#2dd4bf,#34d399); background-size:200% 100%; animation:tz-shimmer 2.6s linear infinite; }
+@keyframes tz-pulse-ring { 0%{box-shadow:0 0 0 0 rgba(52,211,153,.55)} 70%{box-shadow:0 0 0 10px rgba(52,211,153,0)} 100%{box-shadow:0 0 0 0 rgba(52,211,153,0)} }
+.tz-live-dot { animation:tz-pulse-ring 1.8s ease-out infinite; }
+.tz-glass-dark { background:rgba(10,18,15,.55); border:1px solid rgba(255,255,255,.16); backdrop-filter:blur(16px) saturate(1.5); -webkit-backdrop-filter:blur(16px) saturate(1.5); }
+.tz-card-zoom img.card-img, .tz-card-zoom .card-img { transition:transform .8s cubic-bezier(.22,1,.36,1); }
+.tz-navlink { position:relative; }
+.tz-navlink::after { content:""; position:absolute; left:0; right:100%; bottom:-3px; height:2px; border-radius:2px; background:var(--grad-accent); transition:right .3s cubic-bezier(.22,1,.36,1); }
+.tz-navlink:hover::after { right:0; }
+@media (prefers-reduced-motion: reduce) {
+  .tz-reveal,.tz-reveal-l,.tz-reveal-r { opacity:1; transform:none; transition:none; }
+  .tz-marquee-big-track,.tz-progress-anim,.tz-live-dot { animation:none; }
+  .tz-tile img { transition:none; }
 }

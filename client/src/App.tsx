@@ -29,7 +29,10 @@ placeSearchUrl,
 type MapHandle,
 type PlaceRef,
 } from "./maps";
-import festivalSunsetImg from "./assets/festival-sunset.jpg";
+import heroStadiumImg from "./assets/hero-stadium.webp";
+import gospelChoirImg from "./assets/gospel-choir.webp";
+import comedyNightImg from "./assets/comedy-night.webp";
+import galaImg from "./assets/gala-fundraiser.webp";
 import ticketzilaMarkImg from "./assets/ticketzila-mark.png";
 
 
@@ -562,6 +565,11 @@ export function App() {
               Ticket<span className="text-[var(--accent)]">zila</span>
             </span>
           </button>
+          <nav aria-label="Main" className="ml-4 hidden items-center gap-5 text-sm font-bold lg:flex">
+            {([["events", "Events"], ["fundraisers", "Fundraisers"], ["voting", "Voting"], ["leaderboards", "Leaderboards"]] as const).map(([t, label]) => (
+              <button key={t} type="button" onClick={() => goTab(t)} className="tz-navlink py-1" aria-current={tab === t ? "page" : undefined}>{label}</button>
+            ))}
+          </nav>
           <div className="ml-auto flex items-center gap-2">
             <button
               type="button"
@@ -900,6 +908,9 @@ export function App() {
               <li><button type="button" className="hover:text-[var(--gold-bright)]" onClick={() => goTab("dashboard")}>My dashboard</button></li>
             </ul>
           </nav>
+        </div>
+        <div className="overflow-hidden px-4" aria-hidden>
+          <p className="font-display mx-auto max-w-6xl select-none whitespace-nowrap text-center text-[19vw] font-extrabold leading-[0.82] tracking-tight text-white/[0.07] lg:text-[220px]">TICKETZILA</p>
         </div>
         <div className="border-t border-white/10">
           <p className="mx-auto max-w-6xl px-4 py-4 text-xs text-[var(--on-ink-dim)]">
@@ -3027,41 +3038,6 @@ function LocateEvent({ className = "", onOpen }: { className?: string; onOpen?: 
   );
 }
 
-function MotionTicker() {
-  const items = [
-    "Concerts",
-    "Comedy nights",
-    "Sports",
-    "Theatre & festivals",
-    "Community shows",
-    "QR tickets at the door",
-    "Fundraisers that move people",
-    "50-cap rooms to 50,000-seat stadiums",
-  ];
-  const row = (ariaHidden: boolean) => (
-    <div aria-hidden={ariaHidden || undefined} className="flex shrink-0 items-center">
-      {items.map((item) => (
-        <span key={item} className="flex items-center whitespace-nowrap font-display text-[13px] font-bold uppercase tracking-[0.14em]">
-          <span className="px-4">{item}</span>
-          <span className="text-[var(--gold-bright)]" aria-hidden>✦</span>
-        </span>
-      ))}
-    </div>
-  );
-  return (
-    <div
-      className="motion-marquee mt-4 rounded-full py-2.5 text-[var(--on-ink)] shadow-[var(--shadow-card)]"
-      style={{ background: "var(--grad-ink)" }}
-      role="presentation"
-    >
-      <div className="motion-marquee-track">
-        {row(false)}
-        {row(true)}
-      </div>
-    </div>
-  );
-}
-
 function AccountHome({ account, pendingFlow, onAccountChange, onGoDashboard, onGoTerms, onFlowReady, onStartFlow }: { account: AccountItem | null; pendingFlow: "createEvent" | "createEventPublicity" | "createCampaign" | "createContest" | null; onAccountChange: (a: AccountItem | null) => void; onGoDashboard: () => void; onGoTerms: () => void; onFlowReady: (flow: "createEvent" | "createEventPublicity" | "createCampaign" | "createContest") => void; onStartFlow: (flow: "createEvent" | "createEventPublicity" | "createCampaign" | "createContest") => void }) {
   const wantedRole = pendingFlow === "createCampaign" || pendingFlow === "createContest" ? "organiser" as const : pendingFlow === "createEvent" || pendingFlow === "createEventPublicity" ? "promoter" as const : null;
   // The sign-up draft is saved to sessionStorage (name, email, payout
@@ -3517,6 +3493,34 @@ function timeGreeting(): string {
   return "Good evening";
 }
 
+// Scroll-reveal wrapper (90/100 redesign): fades/rises content in when it
+// enters the viewport. Honours prefers-reduced-motion via CSS.
+function Reveal({ children, variant = "", delay = 0, className = "" }: { children: ReactNode; variant?: "" | "l" | "r"; delay?: number; className?: string }) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setSeen(true); io.disconnect(); } }, { threshold: 0.12 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return <div ref={ref} className={`tz-reveal${variant ? `-${variant}` : ""} ${seen ? "in" : ""} ${className}`} style={{ transitionDelay: `${delay}ms` }}>{children}</div>;
+}
+function SectionHead({ eyebrow, title, action }: { eyebrow: string; title: ReactNode; action?: ReactNode }) {
+  return (
+    <Reveal>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="tz-eyebrow">{eyebrow}</p>
+          <h2 className="font-display mt-2 text-[34px] font-extrabold leading-[0.98] tracking-tight sm:text-[44px]">{title}</h2>
+        </div>
+        {action}
+      </div>
+    </Reveal>
+  );
+}
+
 // The home page masthead: a full-bleed cinematic festival-at-sunset photo
 // carrying a large time-of-day greeting, the "What do you want to do
 // today?" prompt with frosted-glass pill chips (the three sections plus
@@ -3550,10 +3554,10 @@ function HomeWelcome({
     : 0;
 
   return (
-    <section aria-label="Welcome to Ticketzila" className="relative mt-5 overflow-hidden rounded-[28px] shadow-[var(--shadow-lift)] ring-1 ring-black/20">
+    <section aria-label="Welcome to Ticketzila" className="tz-grain relative mt-5 overflow-hidden rounded-[32px] shadow-[var(--shadow-lift)] ring-1 ring-black/20">
       <img
-        src={festivalSunsetImg}
-        alt="A festival crowd facing a glowing stage under a dramatic orange sunset sky"
+        src={heroStadiumImg}
+        alt="A stadium crowd at an Afrobeats concert under emerald lasers and gold confetti"
         className="motion-hero-img absolute inset-0 h-full w-full object-cover"
       />
       <div className="hero-shade-cine absolute inset-0" aria-hidden />
@@ -3567,10 +3571,12 @@ function HomeWelcome({
             <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2.5 2.5 0 0 0 0 5v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2.5 2.5 0 0 0 0-5Z" /><path d="M13 5v2M13 11v2M13 17v2" strokeDasharray="1 3" /></svg>
           </span>
           <h1 className="motion-reveal motion-reveal-1 font-display mt-5 text-[42px] font-extrabold leading-[1.02] tracking-tight [text-shadow:0_2px_30px_rgba(5,4,10,0.45)] sm:text-[64px] lg:text-[72px]">
-            {timeGreeting()},<br />the stage is set.
+            Every seat.<br />Every cause.<br /><span className="font-serif-i tz-grad-text pr-2">Every vote.</span>
           </h1>
-          <p className="motion-reveal motion-reveal-2 mt-4 text-lg font-medium text-white/75">
-            What do you want to do today?
+          <p className="motion-reveal motion-reveal-2 mt-4 max-w-lg text-lg font-medium leading-relaxed text-white/80">
+            {timeGreeting()} — tickets, fundraising and live voting in one
+            place, from a 50-cap room to a 50,000-seat stadium. Promoters
+            keep more of every sale.
           </p>
           <div className="motion-reveal motion-reveal-3 mt-5 flex max-w-xl flex-wrap gap-2" role="group" aria-label="Jump to a section or category">
             <button type="button" onClick={() => onPickCategory("")} className="glass-chip rounded-full px-4.5 py-2.5 text-sm font-bold" aria-label="Browse tickets — go to upcoming events">
@@ -3598,6 +3604,19 @@ function HomeWelcome({
               </button>
             ))}
           </div>
+          <dl className="motion-reveal motion-reveal-4 mt-8 grid max-w-xl grid-cols-3 gap-4 border-t border-white/20 pt-5">
+            {[
+              { k: "2%", v: "ticket fee — keep 98%" },
+              { k: "QR", v: "door check-in included" },
+              { k: "Live", v: "votes & leaderboards" },
+            ].map((x) => (
+              <div key={x.v}>
+                <dt className="sr-only">{x.v}</dt>
+                <dd className="font-display text-3xl font-extrabold leading-none">{x.k}</dd>
+                <dd className="mt-1 text-[12px] font-semibold leading-snug text-white/70">{x.v}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
 
         {/* Frosted-glass spotlight cards */}
@@ -3703,6 +3722,7 @@ function HomeWelcome({
 // and voting are NOT stacked here any more.
 function HomePage({ onOpen, onOpenCampaign, onOpenContest, onGoTab, onPickCategory }: { onOpen: (id: number) => void; onOpenCampaign: (id: number) => void; onOpenContest: (id: number) => void; onGoTab: (t: Tab) => void; onPickCategory: (c: string) => void }) {
   const [category, setCategory] = useState("");
+  const railRef = useRef<HTMLDivElement | null>(null);
   const eventsQ = useQuery({
     queryKey: ["events", { query: "", category: "" }],
     queryFn: () => api.listEvents({ query: "", category: "" }),
@@ -3715,12 +3735,17 @@ function HomePage({ onOpen, onOpenCampaign, onOpenContest, onGoTab, onPickCatego
     queryKey: ["contests", { query: "", category: "" }],
     queryFn: () => api.listContests({ query: "", category: "" }),
   });
-  const hero = eventsQ.data?.events.find((e) => e.promoted) ?? eventsQ.data?.events[0];
+  const allEvents = eventsQ.data?.events ?? [];
+  const hero = allEvents.find((e) => e.promoted) ?? allEvents[0];
   const topCampaign = [...(campaignsQ.data?.campaigns ?? [])].sort((a, b) => b.raisedPence - a.raisedPence)[0];
   const liveContest = contestsQ.data?.contests.find((c) => c.status === "open");
-  const previewEvents = (eventsQ.data?.events ?? []).slice(0, 3);
+  const trending = [...allEvents].sort((a, b) => (b.viewCount ?? 0) + b.ticketsSold * 3 - ((a.viewCount ?? 0) + a.ticketsSold * 3)).slice(0, 8);
+  const previewEvents = allEvents.slice(0, 6);
   const previewCampaigns = [...(campaignsQ.data?.campaigns ?? [])].sort((a, b) => b.raisedPence - a.raisedPence).slice(0, 3);
   const previewContests = (contestsQ.data?.contests ?? []).filter((c) => c.status === "open").slice(0, 3);
+  const totalRaised = (campaignsQ.data?.campaigns ?? []).reduce((n, c) => n + c.raisedPence, 0);
+  const totalVotes = (contestsQ.data?.contests ?? []).reduce((n, c) => n + c.totalVotes, 0);
+  const scrollRail = (dir: 1 | -1) => railRef.current?.scrollBy({ left: dir * 360, behavior: "smooth" });
 
   return (
     <div>
@@ -3736,135 +3761,266 @@ function HomePage({ onOpen, onOpenCampaign, onOpenContest, onGoTab, onPickCatego
         onGoTab={onGoTab}
       />
 
-      {!hero && eventsQ.isPending && (
-        <div className="mt-6 h-[340px] w-full animate-pulse rounded-[28px] bg-[var(--surface-alt)] sm:h-[440px]" aria-label="Loading featured show" aria-busy="true" />
-      )}
+      {/* Giant editorial marquee */}
+      <div className="tz-marquee-big mt-10 select-none" aria-hidden>
+        <div className="tz-marquee-big-track font-display text-[64px] font-extrabold uppercase leading-none tracking-tight sm:text-[92px]">
+          {[0, 1].map((r) => (
+            <span key={r} className="flex shrink-0 items-center">
+              <span className="px-4">Tickets</span><span className="text-[var(--accent)]">✦</span>
+              <span className="tz-outline-text px-4">Fundraising</span><span className="text-[var(--gold)]">✦</span>
+              <span className="px-4">Voting</span><span className="text-[var(--accent)]">✦</span>
+              <span className="font-serif-i px-4 normal-case">live</span><span className="text-[var(--gold)]">✦</span>
+            </span>
+          ))}
+        </div>
+      </div>
 
-      {hero && (
-        <section className="relative mt-6 overflow-hidden rounded-[28px] shadow-[var(--shadow-lift)] ring-1 ring-black/10">
-          <ListingImage
-            imageKey={hero.imageKey || "concert"}
-            title={hero.title}
-            className="motion-hero-img h-[340px] w-full object-cover sm:h-[440px]"
-          />
-          <div className="hero-shade absolute inset-0" />
-          <div className="motion-beam left-[16%]" aria-hidden />
-          <div className="motion-beam motion-beam-alt right-[14%]" aria-hidden />
-          <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-8">
-            <div className="motion-reveal flex flex-wrap items-center gap-2">
-              <span className="btn-gold inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em]">
-                <EqualizerBars className="text-[#1b140e]" />
-                Featured show
-              </span>
-              <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] backdrop-blur">
-                {hero.category}
-              </span>
-              {hero.listingType === "publicity" && (
-                <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] backdrop-blur">
-                  Free entry — no tickets
-                </span>
-              )}
-              {hero.ticketsSold > 0 && (
-                <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] backdrop-blur">
-                  {hero.ticketsSold} going
-                </span>
-              )}
-            </div>
-            <h1 className="motion-reveal motion-reveal-1 font-display mt-3 max-w-2xl text-4xl font-extrabold leading-[0.98] tracking-tight sm:text-[56px]">
-              {hero.title}
-            </h1>
-            <p className="motion-reveal motion-reveal-2 mt-2.5 flex flex-wrap items-center gap-x-2 text-sm font-medium text-white/90 sm:text-base">
-              <span>{formatEventDate(hero.eventDate, hero.eventTime)}</span>
-              <span aria-hidden className="text-white/50">•</span>
-              <span>{hero.venue}, {hero.city}</span>
-              {hero.fromPricePence != null && (
-                <>
-                  <span aria-hidden className="text-white/50">•</span>
-                  <span className="font-bold text-[var(--gold-bright)]">from {money(hero.fromPricePence)}</span>
-                </>
-              )}
+      {/* Live pulse strip — real numbers from the platform right now */}
+      <Reveal className="mt-8">
+        <section aria-label="Ticketzila live pulse" className="tz-glass-dark tz-grain relative overflow-hidden rounded-[26px] p-5 text-white sm:p-7" style={{ background: "linear-gradient(120deg,#06231d,#0b3d33 55%,#123524)" }}>
+          <div className="relative flex flex-wrap items-center gap-x-10 gap-y-5">
+            <p className="flex items-center gap-2.5 font-display text-lg font-extrabold">
+              <span className="tz-live-dot inline-block h-2.5 w-2.5 rounded-full bg-emerald-300" aria-hidden />
+              Live on Ticketzila
             </p>
-            <div className="motion-reveal motion-reveal-3 mt-5 flex flex-wrap gap-2.5">
-              <button
-                type="button"
-                onClick={() => onOpen(hero.id)}
-                className="btn-accent motion-shine rounded-full px-6 py-3 font-display text-base font-bold"
-              >
-                {hero.listingType === "publicity" ? "See the details" : "Get tickets"}
-              </button>
-              {hero.listingType !== "publicity" && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-3 text-sm font-semibold backdrop-blur">
-                  QR ticket included
-                </span>
-              )}
-            </div>
+            {[
+              { k: String(allEvents.length), v: "events listed" },
+              { k: money(totalRaised), v: "raised for causes" },
+              { k: totalVotes.toLocaleString("en-GB"), v: "votes cast" },
+              { k: String(previewContests.length), v: "contests open now" },
+            ].map((x) => (
+              <div key={x.v}>
+                <p className="font-display text-[28px] font-extrabold leading-none">{x.k}</p>
+                <p className="mt-1 text-[12px] font-semibold uppercase tracking-[0.12em] text-white/60">{x.v}</p>
+              </div>
+            ))}
+            <button type="button" onClick={() => onGoTab("leaderboards")} className="btn-white ml-auto rounded-full px-5 py-2.5 font-display text-sm font-bold">
+              See leaderboards →
+            </button>
           </div>
         </section>
+      </Reveal>
+
+      {/* Trending rail */}
+      {trending.length > 0 && (
+        <section aria-label="Trending events" className="mt-16">
+          <SectionHead
+            eyebrow="Trending now"
+            title={<>Everyone's <span className="font-serif-i text-[var(--accent)]">going</span></>}
+            action={(
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => scrollRail(-1)} aria-label="Scroll trending events back" className="chip-btn flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] font-bold shadow-[var(--shadow-card)]">←</button>
+                <button type="button" onClick={() => scrollRail(1)} aria-label="Scroll trending events forward" className="chip-btn flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] font-bold shadow-[var(--shadow-card)]">→</button>
+                <button type="button" onClick={() => onGoTab("events")} className="ml-1 text-sm font-bold text-[var(--accent)]">See all events →</button>
+              </div>
+            )}
+          />
+          <Reveal delay={120}>
+            <div ref={railRef} className="tz-rail -mx-4 mt-6 px-4">
+              {trending.map((event, i) => (
+                <div key={event.id} className="w-[82vw] max-w-[380px] shrink-0 sm:w-[360px]">
+                  <EventCard event={event} index={i} onOpen={onOpen} />
+                </div>
+              ))}
+            </div>
+          </Reveal>
+        </section>
       )}
+      {eventsQ.isPending && <ListSkeleton />}
 
-      <MotionTicker />
-
-      {/* Explore — one card per section, each loading its own page. */}
-      <section aria-label="Explore Ticketzila" className="mt-10">
-        <h2 className="font-display text-[28px] font-extrabold leading-none tracking-tight">What do you want to do?</h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          {([
-            { label: "🎟️ Events", body: "Gigs, comedy, sport and community nights — buy tickets with a QR code for the door, or find a free-entry event.", run: () => onGoTab("events") },
-            { label: "💛 Fundraisers", body: "Causes raising money now — donate, follow the progress bar, and get a printable receipt.", run: () => onGoTab("fundraisers") },
-            { label: "🗳️ Voting", body: "Live contests with counters that move as votes land — vote before the closing time.", run: () => onGoTab("voting") },
-          ] as const).map((c) => (
-            <button key={c.label} type="button" onClick={c.run} className="card-elev card-hover rounded-[22px] p-5 text-left shadow-[var(--shadow-card)]">
-              <span className="font-display block text-xl font-extrabold leading-tight">{c.label}</span>
-              <span className="mt-1.5 block text-sm leading-relaxed text-[var(--dim)]">{c.body}</span>
-              <span className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-[var(--accent)]">See all <span aria-hidden>→</span></span>
-            </button>
+      {/* Category worlds — image tiles */}
+      <section aria-label="Browse by world" className="mt-20">
+        <SectionHead eyebrow="Pick your world" title={<>What are you <span className="font-serif-i text-[var(--accent)]">in the mood</span> for?</>} />
+        <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { label: "Concerts", img: heroStadiumImg, alt: "Stadium concert crowd under emerald lasers", run: () => onPickCategory("Concerts") },
+            { label: "Community", img: gospelChoirImg, alt: "Gospel choir concert in a modern church auditorium", run: () => onPickCategory("Community") },
+            { label: "Comedy", img: comedyNightImg, alt: "Comedy night in an intimate theatre", run: () => onPickCategory("Comedy") },
+            { label: "Fundraisers", img: galaImg, alt: "Community fundraising gala dinner", run: () => onGoTab("fundraisers") },
+          ].map((t, i) => (
+            <Reveal key={t.label} delay={i * 90} variant={i % 2 ? "r" : "l"}>
+              <button type="button" onClick={t.run} className="tz-tile block h-64 w-full text-left shadow-[var(--shadow-lift)] sm:h-80" aria-label={`Browse ${t.label}`}>
+                <img src={t.img} alt={t.alt} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                <span className="tz-tile-body inset-x-0 bottom-0 p-5 text-white">
+                  <span className="font-display block text-[28px] font-extrabold leading-none tracking-tight">{t.label}</span>
+                  <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[12px] font-bold backdrop-blur">Explore <span aria-hidden>→</span></span>
+                </span>
+              </button>
+            </Reveal>
           ))}
         </div>
       </section>
 
+      {/* Upcoming grid */}
       {previewEvents.length > 0 && (
-        <section aria-label="Upcoming events preview" className="mt-12">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <h2 className="font-display text-[28px] font-extrabold leading-none tracking-tight">Upcoming events</h2>
-            <button type="button" onClick={() => onGoTab("events")} className="text-sm font-bold text-[var(--accent)]">See all events →</button>
-          </div>
-          <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <section aria-label="Upcoming events preview" className="mt-20">
+          <SectionHead
+            eyebrow="On sale & free entry"
+            title={<>Upcoming <span className="font-serif-i text-[var(--accent)]">events</span></>}
+            action={<button type="button" onClick={() => onGoTab("events")} className="text-sm font-bold text-[var(--accent)]">See all events →</button>}
+          />
+          <div className="mt-7 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {previewEvents.map((event, i) => (
-              <EventCard key={event.id} event={event} index={i} onOpen={onOpen} />
+              <Reveal key={event.id} delay={(i % 3) * 90}>
+                <EventCard event={event} index={i} onOpen={onOpen} />
+              </Reveal>
             ))}
           </div>
         </section>
       )}
 
+      {/* Fundraisers */}
       {previewCampaigns.length > 0 && (
-        <section aria-label="Top fundraisers preview" className="mt-12">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <h2 className="font-display text-[28px] font-extrabold leading-none tracking-tight">Top fundraisers</h2>
-            <button type="button" onClick={() => onGoTab("fundraisers")} className="text-sm font-bold text-[var(--accent)]">See all fundraisers →</button>
-          </div>
-          <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {previewCampaigns.map((campaign) => (
-              <CampaignCard key={campaign.id} campaign={campaign} onOpen={onOpenCampaign} />
+        <section aria-label="Top fundraisers preview" className="mt-20">
+          <SectionHead
+            eyebrow="Causes moving people"
+            title={<>Top <span className="font-serif-i text-[var(--accent)]">fundraisers</span></>}
+            action={<button type="button" onClick={() => onGoTab("fundraisers")} className="text-sm font-bold text-[var(--accent)]">See all fundraisers →</button>}
+          />
+          <div className="mt-7 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {previewCampaigns.map((campaign, i) => (
+              <Reveal key={campaign.id} delay={i * 90}>
+                <CampaignCard campaign={campaign} onOpen={onOpenCampaign} />
+              </Reveal>
             ))}
           </div>
         </section>
       )}
 
+      {/* Live voting */}
       {previewContests.length > 0 && (
-        <section aria-label="Live voting preview" className="mt-12">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <h2 className="font-display text-[28px] font-extrabold leading-none tracking-tight">Live voting</h2>
-            <button type="button" onClick={() => onGoTab("voting")} className="text-sm font-bold text-[var(--accent)]">See all contests →</button>
-          </div>
-          <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {previewContests.map((contest) => (
-              <ContestCard key={contest.id} contest={contest} onOpen={onOpenContest} />
+        <section aria-label="Live voting preview" className="mt-20">
+          <SectionHead
+            eyebrow="Counters moving now"
+            title={<>Live <span className="font-serif-i text-[var(--accent)]">voting</span></>}
+            action={<button type="button" onClick={() => onGoTab("voting")} className="text-sm font-bold text-[var(--accent)]">See all contests →</button>}
+          />
+          <div className="mt-7 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {previewContests.map((contest, i) => (
+              <Reveal key={contest.id} delay={i * 90}>
+                <ContestCard contest={contest} onOpen={onOpenContest} />
+              </Reveal>
             ))}
           </div>
         </section>
       )}
 
-      <section aria-label="Locate event — check any ticket" className="mt-12">
+      {/* For promoters — how it works */}
+      <section aria-label="How Ticketzila works for promoters and organisers" className="tz-grain relative mt-24 overflow-hidden rounded-[32px] text-white shadow-[var(--shadow-lift)]" style={{ background: "linear-gradient(140deg,#071a15,#0b3d33 60%,#0f2e1f)" }}>
+        <img src={gospelChoirImg} alt="" aria-hidden loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-25" />
+        <div className="absolute inset-0" style={{ background: "linear-gradient(100deg,rgba(4,20,16,.94) 30%,rgba(4,20,16,.55))" }} aria-hidden />
+        <div className="relative grid gap-10 p-6 sm:p-12 lg:grid-cols-[1.05fr_1fr]">
+          <Reveal variant="l">
+            <p className="tz-eyebrow !text-emerald-300">For promoters & organisers</p>
+            <h2 className="font-display mt-3 text-[40px] font-extrabold leading-[0.98] tracking-tight sm:text-[56px]">
+              Sell the show.<br />Keep <span className="font-serif-i tz-grad-text pr-2">98%.</span>
+            </h2>
+            <p className="mt-4 max-w-md text-base leading-relaxed text-white/75">
+              List in minutes, sell with QR tickets, scan at the door with
+              your own door staff, and watch sales, donations and votes move
+              live in one dashboard. No upfront cost to start.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-2.5">
+              <button type="button" onClick={() => onGoTab("account")} className="btn-white rounded-full px-6 py-3 font-display text-sm font-bold">Start selling — it's free</button>
+              <button type="button" onClick={() => onGoTab("dashboard")} className="glass-chip rounded-full px-6 py-3 font-display text-sm font-bold">See the dashboard</button>
+            </div>
+          </Reveal>
+          <div className="grid content-center gap-3">
+            {[
+              { n: "01", t: "List it", b: "Tickets, a fundraiser or a voting contest — photos, tiers, venue map and weather included." },
+              { n: "02", t: "Share it", b: "One link for WhatsApp, Instagram and posters. Promote for a bigger spotlight, always labelled." },
+              { n: "03", t: "Run the night", b: "QR check-in with locked door-staff codes, live counters, and a dashboard that shows what you keep." },
+            ].map((s, i) => (
+              <Reveal key={s.n} variant="r" delay={i * 110}>
+                <div className="glass-card flex gap-4 rounded-[22px] p-5">
+                  <span className="font-display text-2xl font-extrabold text-emerald-300">{s.n}</span>
+                  <span>
+                    <span className="font-display block text-lg font-extrabold leading-tight">{s.t}</span>
+                    <span className="mt-1 block text-sm leading-relaxed text-white/70">{s.b}</span>
+                  </span>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Pricing — two ways to list */}
+      <section aria-label="Ticketzila pricing" className="mt-24">
+        <SectionHead eyebrow="Honest pricing" title={<>Two ways to list. <span className="font-serif-i text-[var(--accent)]">No surprises.</span></>} />
+        <div className="mt-8 grid gap-5 lg:grid-cols-2">
+          <Reveal variant="l">
+            <article className="card-elev card-hover h-full rounded-[28px] p-7 sm:p-9">
+              <p className="tz-eyebrow">Pay as you earn</p>
+              <p className="font-display mt-3 text-[56px] font-extrabold leading-none tracking-tight">2%<span className="ml-2 align-middle text-base font-bold text-[var(--dim)]">of ticket sales</span></p>
+              <ul className="mt-6 grid gap-2.5 text-[15px] leading-relaxed text-[var(--dim)]">
+                <li>✓ Nothing upfront — list free, pay only when you sell</li>
+                <li>✓ Promoted spotlight: 3% total, never 2% + 3%</li>
+                <li>✓ Fundraisers: 5% of donations · Paid votes: 10%</li>
+                <li>✓ QR tickets, door staff, dashboard & leaderboards included</li>
+              </ul>
+              <button type="button" onClick={() => onGoTab("account")} className="btn-accent mt-7 rounded-full px-6 py-3 font-display text-sm font-bold">Start with Pay As You Earn</button>
+            </article>
+          </Reveal>
+          <Reveal variant="r" delay={120}>
+            <article className="relative h-full overflow-hidden rounded-[28px] p-7 text-white shadow-[var(--shadow-lift)] sm:p-9" style={{ background: "linear-gradient(140deg,#0b3d33,#071a15)" }}>
+              <p className="tz-eyebrow !text-emerald-300">Prepay & keep it all</p>
+              <p className="font-display mt-3 text-[56px] font-extrabold leading-none tracking-tight">100%<span className="ml-2 align-middle text-base font-bold text-white/60">yours to keep</span></p>
+              <ul className="mt-6 grid gap-2.5 text-[15px] leading-relaxed text-white/75">
+                <li>✓ Free-entry listings from £15 one-off</li>
+                <li>✓ Fundraisers & free votes from £10 one-off</li>
+                <li>✓ Weddings, church services, open days, community awards</li>
+                <li>✓ Every donation and vote stays with your cause</li>
+              </ul>
+              <button type="button" onClick={() => onGoTab("faq")} className="btn-white mt-7 rounded-full px-6 py-3 font-display text-sm font-bold">Compare the plans</button>
+            </article>
+          </Reveal>
+        </div>
+        <p className="mt-4 text-center text-[13px] font-medium text-[var(--dim)]">Ticketzila is in test mode — checkout is a demo and no real payment is taken yet.</p>
+      </section>
+
+      {/* Moments / social proof scenarios */}
+      <section aria-label="Made for moments like these" className="mt-24">
+        <SectionHead eyebrow="Made for moments" title={<>From back rooms to <span className="font-serif-i text-[var(--accent)]">stadiums</span></>} />
+        <div className="mt-8 grid gap-5 md:grid-cols-3">
+          {[
+            { img: comedyNightImg, alt: "Comedy night audience laughing", q: "A 50-cap comedy night that sells out by Thursday — QR codes at the door, no spreadsheet, no queue chaos.", who: "The intimate gig" },
+            { img: gospelChoirImg, alt: "Gospel choir in full voice", q: "A church concert and community awards night — free-entry listing, live voting, results on the big screen.", who: "The community night" },
+            { img: galaImg, alt: "Fundraising gala guests celebrating", q: "A gala raising real money — progress bar climbing through dinner, donors receipted before dessert.", who: "The big cause" },
+          ].map((m, i) => (
+            <Reveal key={m.who} delay={i * 100}>
+              <article className="card-elev card-hover overflow-hidden rounded-[26px]">
+                <div className="relative h-48 overflow-hidden">
+                  <img src={m.img} alt={m.alt} loading="lazy" className="card-img h-full w-full object-cover" />
+                  <span className="absolute bottom-3 left-3 rounded-full bg-black/55 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-white backdrop-blur">{m.who}</span>
+                </div>
+                <p className="p-6 text-[16px] font-medium leading-relaxed">“{m.q}”</p>
+              </article>
+            </Reveal>
+          ))}
+        </div>
+      </section>
+
+      {/* Final CTA */}
+      <Reveal className="mt-24">
+        <section aria-label="Start on Ticketzila" className="tz-grain relative overflow-hidden rounded-[32px] text-center text-white shadow-[var(--shadow-lift)]">
+          <img src={heroStadiumImg} alt="" aria-hidden loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+          <div className="absolute inset-0" style={{ background: "linear-gradient(to top,rgba(4,16,12,.94),rgba(4,16,12,.45) 60%,rgba(4,16,12,.25))" }} aria-hidden />
+          <div className="relative px-6 py-16 sm:py-24">
+            <p className="tz-eyebrow !text-emerald-300">Your crowd is waiting</p>
+            <h2 className="font-display mx-auto mt-4 max-w-3xl text-[44px] font-extrabold leading-[0.98] tracking-tight sm:text-[68px]">
+              Put your night <span className="font-serif-i tz-grad-text pr-2">on sale</span> today.
+            </h2>
+            <div className="mt-8 flex flex-wrap justify-center gap-2.5">
+              <button type="button" onClick={() => onGoTab("account")} className="btn-white rounded-full px-7 py-3.5 font-display text-base font-bold">Sell tickets</button>
+              <button type="button" onClick={() => onGoTab("fundraisers")} className="glass-chip rounded-full px-7 py-3.5 font-display text-base font-bold">Start a fundraiser</button>
+              <button type="button" onClick={() => onGoTab("voting")} className="glass-chip rounded-full px-7 py-3.5 font-display text-base font-bold">Run a vote</button>
+            </div>
+          </div>
+        </section>
+      </Reveal>
+
+      <section aria-label="Locate event — check any ticket" className="mt-14">
         <LocateEvent onOpen={onOpen} className="mx-auto w-full max-w-md shadow-[var(--shadow-lift)] ring-1 ring-[var(--border)]" />
       </section>
     </div>
@@ -3892,9 +4048,14 @@ function EventsHome({ onOpen, category, onPickCategory }: { onOpen: (id: number)
 
   return (
     <div>
-      <section className="mt-5">
-        <h1 className="font-display text-4xl font-extrabold leading-[0.98] tracking-tight sm:text-5xl">Events</h1>
-        <p className="mt-2 max-w-xl text-base leading-relaxed text-[var(--dim)]">Shows of every size — intimate gigs to stadium nights — listed by the promoters themselves.</p>
+      <section className="tz-grain relative mt-5 overflow-hidden rounded-[30px] text-white shadow-[var(--shadow-lift)]">
+        <img src={heroStadiumImg} alt="" aria-hidden className="motion-hero-img absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0" style={{ background: "linear-gradient(96deg,rgba(4,16,12,.92) 25%,rgba(4,16,12,.35))" }} aria-hidden />
+        <div className="relative p-6 sm:p-12">
+          <p className="tz-eyebrow !text-emerald-300">Events</p>
+          <h1 className="font-display mt-3 max-w-2xl text-[44px] font-extrabold leading-[0.95] tracking-tight sm:text-[64px]">Find your <span className="font-serif-i tz-grad-text pr-2">night.</span></h1>
+          <p className="mt-3 max-w-xl text-base leading-relaxed text-white/75">Shows of every size — intimate gigs to stadium nights — listed by the promoters themselves.</p>
+        </div>
       </section>
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -4656,7 +4817,7 @@ function CampaignsHome({ onOpen }: { onOpen: (id: number) => void }) {
               Community fundraising
             </span>
             <h1 className="font-display mt-4 text-4xl font-extrabold leading-[0.98] tracking-tight sm:text-5xl">
-              Small gifts, big <span className="text-[var(--gold-bright)]">turning points</span>
+              Small gifts, big <span className="font-serif-i tz-grad-text pr-1">turning points</span>
             </h1>
             <p className="mt-3 max-w-md text-base leading-relaxed text-[var(--on-ink-dim)]">
               Every donation is recorded on the page it supports, with a live
@@ -4664,7 +4825,7 @@ function CampaignsHome({ onOpen }: { onOpen: (id: number) => void }) {
             </p>
           </div>
           <div className="hidden overflow-hidden rounded-2xl ring-1 ring-white/20 lg:block">
-            <ListingImage imageKey="medical" title="A supporter of a community fundraiser" className="h-52 w-full object-cover" />
+            <img src={galaImg} alt="Community fundraising gala guests celebrating" className="h-52 w-full object-cover" />
           </div>
         </div>
       </section>
@@ -6358,7 +6519,7 @@ function VotingHome({ onOpen, onStartVote }: { onOpen: (id: number) => void; onS
             Voting · {openCount} contest{openCount === 1 ? "" : "s"} open now
           </span>
           <h1 className="font-display mt-4 max-w-2xl text-4xl font-extrabold leading-[0.98] tracking-tight sm:text-5xl">
-            Your vote, counted <span className="text-[var(--gold-bright)]">live.</span>
+            Your vote, counted <span className="font-serif-i tz-grad-text pr-1">live.</span>
           </h1>
           <p className="mt-3 max-w-xl text-base leading-relaxed text-[var(--on-ink-dim)]">
             Talent shows, awards, school and community votes — every contest shows its rules, who is allowed to vote,
